@@ -195,22 +195,21 @@ extension SettingsView {
             return
         }
 
-        let alert = NSAlert()
-        alert.messageText = t.migrateAlertTitle(existingNotes.count)
-        alert.informativeText = t.migrateAlertBody
-        alert.alertStyle = .informational
-        alert.addButton(withTitle: t.migrateConfirmButton)
-        alert.addButton(withTitle: t.switchOnlyButton)
-        alert.addButton(withTitle: t.cancelButton)
-
-        let response = alert.runModal()
-        switch response {
-        case .alertFirstButtonReturn:
-            store.switchDailyFolder(to: newPath, migrateFiles: true)
-        case .alertSecondButtonReturn:
-            store.switchDailyFolder(to: newPath, migrateFiles: false)
-        default:
-            break
+        ThemedAlertController.shared.show(
+            store: store,
+            title: t.migrateAlertTitle(existingNotes.count),
+            message: t.migrateAlertBody,
+            style: .informational,
+            buttons: [t.migrateConfirmButton, t.switchOnlyButton, t.cancelButton]
+        ) { index in
+            switch index {
+            case 0:
+                store.switchDailyFolder(to: newPath, migrateFiles: true)
+            case 1:
+                store.switchDailyFolder(to: newPath, migrateFiles: false)
+            default:
+                break
+            }
         }
     }
 }

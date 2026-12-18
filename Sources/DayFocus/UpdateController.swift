@@ -136,24 +136,27 @@ final class UpdateController {
         updateWindowController?.refreshLocalizedTitle()
     }
 
-    private func presentUpToDate() {
+    @discardableResult
+    func presentUpToDate() -> NSWindow {
         let t = l10n
-        let alert = NSAlert()
-        alert.messageText = t.updateUpToDateTitle
-        alert.informativeText = t.updateUpToDateBody(currentVersion)
-        alert.addButton(withTitle: t.okButton)
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        return ThemedAlertController.shared.show(
+            store: store,
+            title: t.updateUpToDateTitle,
+            message: t.updateUpToDateBody(currentVersion),
+            style: .informational,
+            buttons: [t.okButton]
+        )
     }
 
-    private func presentFailed() {
+    @discardableResult
+    func presentFailed() -> NSWindow {
         let t = l10n
-        let alert = NSAlert()
-        alert.messageText = t.updateFailedTitle
-        alert.informativeText = t.updateFailedBody
-        alert.alertStyle = .warning
-        alert.addButton(withTitle: t.okButton)
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        return ThemedAlertController.shared.show(
+            store: store,
+            title: t.updateFailedTitle,
+            message: t.updateFailedBody,
+            style: .warning,
+            buttons: [t.okButton]
+        )
     }
 }

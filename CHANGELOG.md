@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-18
+
+### 优化
+
+- 将全仓仅剩的 3 处系统 `NSAlert`（已是最新版本、检查更新失败、切换存储目录迁移确认）与日常模板提醒保存按钮统一升级为跟随当前主题配色与深浅色外观的轻量原生弹窗及主按钮，彻底消除系统默认蓝色按钮与当前主题割裂的问题。
+
+---
+
+### Changed
+
+- Replace the remaining 3 native `NSAlert` dialogs (up-to-date notice, update check failure, and storage folder migration confirmation) and the routine reminder popover Save button with theme-reactive `ThemedAlertController` / `ThemedPrimaryButton` controls that follow the active Settings theme and Light/Dark appearance.
+
 ## [1.1.1] - 2026-12-18
 
 ### 新增
@@ -97,7 +109,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Evolved from the MIT-licensed `qizong007/today-dump` v0.1.3 baseline, preserving upstream MIT copyright alongside `ifelseboyxx` in `LICENSE` and keeping read compatibility for legacy `type: today-dump` daily Markdown frontmatter.
 
-[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.0...v1.0.1

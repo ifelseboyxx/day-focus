@@ -244,22 +244,11 @@ struct UpdateAvailableView: View {
 
             Spacer(minLength: Space.md)
 
-            Button(t.updateLaterButton, action: onDismiss)
+            ThemedSecondaryButton(title: t.updateLaterButton, action: onDismiss)
                 .keyboardShortcut(.cancelAction)
 
-            Button(action: onDownload) {
-                Text(t.updateDownloadButton)
-                    .font(.system(size: DrawerTheme.Typography.bodySize, weight: .medium))
-                    .foregroundStyle(palette.onAccent)
-                    .padding(.horizontal, Space.md)
-                    .padding(.vertical, Space.xs)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                            .fill(palette.accentSolid)
-                    )
-            }
-            .buttonStyle(.plain)
-            .keyboardShortcut(.defaultAction)
+            ThemedPrimaryButton(title: t.updateDownloadButton, action: onDownload)
+                .keyboardShortcut(.defaultAction)
         }
         .gridProbe("updateFooter", area: "update", edge: "lead")
     }

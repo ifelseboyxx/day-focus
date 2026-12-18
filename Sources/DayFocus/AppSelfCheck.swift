@@ -242,6 +242,38 @@ enum AppSelfCheck {
                 detail: String(format: "w=%.0f h=%.0f", updateFrame.width, updateFrame.height)
             )
 
+            let alertFirst = ThemedAlertController.shared.show(
+                store: store,
+                title: store.l10n.updateUpToDateTitle,
+                message: store.l10n.updateUpToDateBody("1.1.1"),
+                style: .informational,
+                buttons: [store.l10n.okButton]
+            )
+            try? await Task.sleep(for: .milliseconds(120))
+            let alertSecond = ThemedAlertController.shared.show(
+                store: store,
+                title: store.l10n.migrateAlertTitle(3),
+                message: store.l10n.migrateAlertBody,
+                style: .informational,
+                buttons: [store.l10n.migrateConfirmButton, store.l10n.switchOnlyButton, store.l10n.cancelButton]
+            )
+            try? await Task.sleep(for: .milliseconds(120))
+            let visibleAlerts = NSApp.windows.filter {
+                $0.identifier == ThemedAlertController.windowIdentifier && $0.isVisible
+            }.count
+            let alertFrame = alertSecond.frame
+            let alertOK = alertFirst !== alertSecond
+                && alertSecond.identifier == ThemedAlertController.windowIdentifier
+                && visibleAlerts == 1
+                && alertFrame.width >= 260
+                && alertFrame.height >= 200
+            ThemedAlertController.shared.dismiss(with: nil)
+            record(
+                "themed-alert-dialog",
+                alertOK,
+                detail: String(format: "visible=%d w=%.0f h=%.0f", visibleAlerts, alertFrame.width, alertFrame.height)
+            )
+
             let previousTheme = store.settings.theme
             let aboutFirst = openAbout()
             try? await Task.sleep(for: .milliseconds(120))

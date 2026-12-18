@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v1.1.1%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="Download v1.1.1 DMG" />
+      <img src="https://img.shields.io/badge/Download-v1.1.2%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="Download v1.1.2 DMG" />
     </a>
   </p>
 
@@ -97,7 +97,7 @@ type: day-focus
 
 ## Install
 
-1. Download **`DayFocus-1.1.1-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
+1. Download **`DayFocus-1.1.2-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
 2. Open the `.dmg` and drag **DayFocus.app** into **Applications**.
 3. Launch **DayFocus**.
 

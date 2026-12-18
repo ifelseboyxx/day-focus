@@ -241,6 +241,46 @@ enum Snapshot {
                 store.settings.language = previousLang
             }
 
+            if pages == nil || pages?.contains("alert") == true {
+                let previousTheme = store.settings.theme
+                let previousLang = store.settings.language
+                store.settings.language = .zhHans
+                let alertChecks: [(AppTheme, NSAppearance.Name, Bool, String)] = [
+                    (.violet, .darkAqua, false, "alert-uptodate-violet-dark"),
+                    (.violet, .aqua, false, "alert-uptodate-violet-light"),
+                    (.forestSage, .darkAqua, false, "alert-uptodate-forestsage-dark"),
+                    (.warmPaper, .aqua, true, "alert-migrate-warmpaper-light")
+                ]
+                for (theme, appearanceName, isMigrate, filename) in alertChecks {
+                    GridProbes.shared.reset()
+                    store.settings.theme = theme
+                    NSApp.appearance = NSAppearance(named: appearanceName)
+                    syncTheme()
+                    let t = store.l10n
+                    let win = isMigrate
+                        ? ThemedAlertController.shared.show(
+                            store: store,
+                            title: t.migrateAlertTitle(5),
+                            message: t.migrateAlertBody,
+                            style: .informational,
+                            buttons: [t.migrateConfirmButton, t.switchOnlyButton, t.cancelButton]
+                        )
+                        : ThemedAlertController.shared.show(
+                            store: store,
+                            title: t.updateUpToDateTitle,
+                            message: t.updateUpToDateBody("1.1.1"),
+                            style: .informational,
+                            buttons: [t.okButton]
+                        )
+                    try? await Task.sleep(for: .seconds(0.35))
+                    capture(to: "\(dir)/\(filename).png", window: win)
+                    ThemedAlertController.shared.dismiss(with: nil)
+                }
+                store.settings.theme = previousTheme
+                store.settings.language = previousLang
+                syncTheme()
+            }
+
             NSApp.appearance = nil
             print("SNAPSHOT done \(dir)")
             NSApp.terminate(nil)

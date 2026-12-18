@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/下载-v1.1.1%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="下载 v1.1.1 DMG" />
+      <img src="https://img.shields.io/badge/下载-v1.1.2%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="下载 v1.1.2 DMG" />
     </a>
   </p>
 
@@ -97,7 +97,7 @@ type: day-focus
 
 ## 下载安装
 
-1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.1.1-macOS-arm64.dmg`**。
+1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.1.2-macOS-arm64.dmg`**。
 2. 打开 `.dmg`，将 **DayFocus.app** 拖入 **Applications**。
 3. 打开 **DayFocus** 即可使用。
 

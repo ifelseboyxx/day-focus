@@ -413,13 +413,17 @@ extension SettingsView {
 
             HStack(spacing: Space.sm) {
                 if item.reminderTime != nil {
-                    Button(t.clearReminderButton, role: .destructive) {
+                    ThemedSecondaryButton(
+                        title: t.clearReminderButton,
+                        compact: true,
+                        isDestructive: true
+                    ) {
                         store.setRoutineReminder(id: item.id, time: nil)
                         editingReminderRoutineID = nil
                     }
                 }
                 Spacer(minLength: Space.lg)
-                Button(t.saveReminderButton) {
+                ThemedPrimaryButton(title: t.saveReminderButton, compact: true) {
                     saveRoutineReminder(for: item.id)
                 }
                 .keyboardShortcut(.defaultAction)
@@ -428,6 +432,7 @@ extension SettingsView {
         }
         .padding(Space.lg)
         .frame(width: DrawerTheme.Metrics.reminderPopoverWidth)
+        .environment(\.drawerPalette, settingsPalette)
     }
 
     private func addNewRoutine() {

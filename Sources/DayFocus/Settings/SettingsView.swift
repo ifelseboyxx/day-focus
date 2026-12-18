@@ -129,7 +129,7 @@ struct SettingsView: View {
     }
 
     var appVersionShort: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.1"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2"
         return "v\(version)"
     }
 

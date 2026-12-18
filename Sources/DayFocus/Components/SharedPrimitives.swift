@@ -199,6 +199,108 @@ struct TactilePressButtonStyle: ButtonStyle {
     }
 }
 
+/// Primary action button synced to `@Environment(\.drawerPalette)` so alerts, updates, and popovers echo Settings themes.
+struct ThemedPrimaryButton: View {
+    let title: String
+    var fillWidth: Bool = false
+    var isCapsule: Bool = false
+    var compact: Bool = false
+    let action: () -> Void
+
+    @Environment(\.drawerPalette) private var palette
+    @State private var isHovered = false
+
+    var body: some View {
+        let height: CGFloat = compact ? Space.xxl : (isCapsule ? Space.section : 28)
+        let horizontalPadding: CGFloat = compact ? Space.sm : Space.md
+        Button(action: action) {
+            Text(title)
+                .font(.system(
+                    size: compact ? DrawerTheme.Typography.settingsFooterSize : DrawerTheme.Typography.bodySize,
+                    weight: .semibold
+                ))
+                .foregroundStyle(palette.onAccent)
+                .lineLimit(1)
+                .padding(.horizontal, horizontalPadding)
+                .frame(maxWidth: fillWidth ? .infinity : nil)
+                .frame(height: height)
+                .background(buttonBackground)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(TactilePressButtonStyle(pressedScale: fillWidth ? 0.98 : 0.96))
+        .onHover { hovering in
+            isHovered = hovering
+        }
+    }
+
+    @ViewBuilder
+    private var buttonBackground: some View {
+        if isCapsule {
+            Capsule()
+                .fill(palette.accentSolid)
+                .overlay(Capsule().fill(Color.white.opacity(isHovered ? 0.10 : 0)))
+        } else {
+            RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
+                .fill(palette.accentSolid)
+                .overlay(
+                    RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
+                        .fill(Color.white.opacity(isHovered ? 0.10 : 0))
+                )
+        }
+    }
+}
+
+/// Neutral secondary button matching `ThemedPrimaryButton` height and shape across alerts, updates, and popovers.
+struct ThemedSecondaryButton: View {
+    let title: String
+    var fillWidth: Bool = false
+    var isCapsule: Bool = false
+    var compact: Bool = false
+    var isDestructive: Bool = false
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var isHovered = false
+
+    var body: some View {
+        let height: CGFloat = compact ? Space.xxl : (isCapsule ? Space.section : 28)
+        let horizontalPadding: CGFloat = compact ? Space.sm : Space.md
+        let baseOpacity = colorScheme == .dark ? 0.13 : 0.08
+        let hoverOpacity = colorScheme == .dark ? 0.19 : 0.13
+        let foreground: Color = isDestructive ? DrawerTheme.Colors.settingsAlertRed : .primary
+
+        Button(action: action) {
+            Text(title)
+                .font(.system(
+                    size: compact ? DrawerTheme.Typography.settingsFooterSize : DrawerTheme.Typography.bodySize,
+                    weight: .medium
+                ))
+                .foregroundStyle(foreground)
+                .lineLimit(1)
+                .padding(.horizontal, horizontalPadding)
+                .frame(maxWidth: fillWidth ? .infinity : nil)
+                .frame(height: height)
+                .background(buttonBackground(opacity: isHovered ? hoverOpacity : baseOpacity))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(TactilePressButtonStyle(pressedScale: fillWidth ? 0.98 : 0.96))
+        .onHover { hovering in
+            isHovered = hovering
+        }
+    }
+
+    @ViewBuilder
+    private func buttonBackground(opacity: Double) -> some View {
+        if isCapsule {
+            Capsule()
+                .fill(Color.primary.opacity(opacity))
+        } else {
+            RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
+                .fill(Color.primary.opacity(opacity))
+        }
+    }
+}
+
 struct CompletionCheckboxView: View {
     let isDone: Bool
     let isFocused: Bool
