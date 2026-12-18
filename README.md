@@ -9,16 +9,16 @@
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v1.0.0%20(.dmg)-F5C26B?style=for-the-badge&logo=apple&logoColor=000000" alt="Download v1.0.0 DMG" />
+      <img src="https://img.shields.io/badge/Download-v1.0.1%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="Download v1.0.1 DMG" />
     </a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-14%2B-111319?style=flat-square" alt="macOS 14+" />
-    <img src="https://img.shields.io/badge/Arch-Apple%20Silicon-111319?style=flat-square" alt="Apple Silicon" />
-    <img src="https://img.shields.io/badge/Swift-6.0-111319?style=flat-square" alt="Swift 6" />
-    <img src="https://img.shields.io/badge/Storage-Pure%20Markdown-111319?style=flat-square" alt="Pure Markdown" />
-    <img src="https://img.shields.io/badge/License-MIT-111319?style=flat-square" alt="MIT License" />
+    <img src="https://img.shields.io/badge/macOS-14%2B-6D28D9?style=flat-square&labelColor=F3F0FF" alt="macOS 14+" />
+    <img src="https://img.shields.io/badge/Arch-Apple%20Silicon-6D28D9?style=flat-square&labelColor=F3F0FF" alt="Apple Silicon" />
+    <img src="https://img.shields.io/badge/Swift-6.0-6D28D9?style=flat-square&labelColor=F3F0FF" alt="Swift 6" />
+    <img src="https://img.shields.io/badge/Storage-Pure%20Markdown-6D28D9?style=flat-square&labelColor=F3F0FF" alt="Pure Markdown" />
+    <img src="https://img.shields.io/badge/License-MIT-6D28D9?style=flat-square&labelColor=F3F0FF" alt="MIT License" />
   </p>
 
   <p>
@@ -42,14 +42,14 @@ Most note and task apps pull you into folders, tags, and heavy workspaces just t
       <p>Emerges from the display edge with an organic non-linear spring and follows your pointer across multiple monitors. Choose Hover, Click, or Menu Bar activation.</p>
     </td>
     <td width="50%" valign="top">
-      <h3>Big 3 & Warm Gold Focus</h3>
-      <p>Keep 1 to 3 priorities without empty-slot clutter. Drag at 120Hz to reprioritize, or spotlight your single active task in <strong>Warm Gold Focus</strong> so it stays visible right in the collapsed Top Bezel Strip.</p>
+      <h3>Big 3 & Violet Focus</h3>
+      <p>Keep 1 to 3 priorities without empty-slot clutter. Drag at 120Hz to reprioritize, or spotlight your single active task in <strong>Violet Focus</strong> so it stays visible right in the collapsed Top Bezel Strip.</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h3>Three-State Status Dots</h3>
-      <p>Both the menu bar icon and Top Bezel Strip render live <code>• • •</code> indicators: emerald for done, warm gold for focusing, and quiet dim for pending, with near-zero idle CPU.</p>
+      <p>Both the menu bar icon and Top Bezel Strip render live <code>• • •</code> indicators: luminous iris violet for focusing, calm muted lavender for done, and quiet dim for pending, with near-zero idle CPU.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Pure Markdown & Vault Ready</h3>
@@ -97,7 +97,7 @@ type: day-focus
 
 ## Install
 
-1. Download **`DayFocus-1.0.0-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
+1. Download **`DayFocus-1.0.1-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
 2. Open the `.dmg` and drag **DayFocus.app** into **Applications**.
 3. Launch **DayFocus** (unsigned or ad-hoc CI builds may require approving the app under **System Settings -> Privacy & Security** on first launch).
 

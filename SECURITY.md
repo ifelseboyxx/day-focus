@@ -14,7 +14,7 @@ Please report security issues privately through **GitHub Security Advisories** o
 
 1. **Local Storage Only**:
    - **Daily Markdown** (`YYYY-MM-DD.md`) and **Routine Template** (`Routines/routines.md`) files live strictly inside your chosen local folder (`~/Documents/DayFocus/` by default).
-   - App preferences, **Warm Gold Focus** state, and dismissed reminder signatures are stored locally in `~/Library/Application Support/DayFocus/settings.json` and standard `UserDefaults`.
+   - App preferences, **Violet Focus** state, and dismissed reminder signatures are stored locally in `~/Library/Application Support/DayFocus/settings.json` and standard `UserDefaults`.
    - The app collects zero telemetry, analytics, or usage diagnostics.
 2. **Release Update Checks**:
    - `AppMetadata.latestReleaseURL` points to `https://api.github.com/repos/ifelseboyxx/day-focus/releases/latest` (forks can set it to `nil` to disable all outbound network requests).

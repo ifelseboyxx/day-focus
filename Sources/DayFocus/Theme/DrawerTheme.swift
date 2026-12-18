@@ -4,25 +4,25 @@ import SwiftUI
 /// Keep this file pure SwiftUI so themes can be forked without AppKit or core dependencies.
 enum DrawerTheme {
     enum Colors {
-        static let obsidianBlack = Color(red: 0.02, green: 0.02, blue: 0.025)
-        static let accentGold = Color(red: 0.96, green: 0.76, blue: 0.42)
-        static let doneGreen = Color(red: 0.20, green: 0.83, blue: 0.60)
+        static let obsidianBlack = Color(red: 0.024, green: 0.022, blue: 0.036)
+        static let accentViolet = Color(red: 0.72, green: 0.58, blue: 0.98)
+        static let doneViolet = Color(red: 0.533, green: 0.486, blue: 0.690)
         static let deleteRed = Color(red: 0.94, green: 0.32, blue: 0.30)
         static let alertRed = Color(red: 1.0, green: 0.34, blue: 0.34)
         static let settingsAlertRed = Color(red: 0.96, green: 0.32, blue: 0.32)
         static let dueWarmGlow = Color(red: 0.99, green: 0.65, blue: 0.65)
-        static let noteSlate = Color(red: 0.50, green: 0.53, blue: 0.58)
-        static let vaultAccent = Color(red: 0.54, green: 0.68, blue: 0.96)
+        static let noteSlate = Color(red: 0.54, green: 0.53, blue: 0.64)
+        static let vaultAccent = Color(red: 0.67, green: 0.61, blue: 0.98)
 
-        static let todoBadgeTint = Color(red: 0.58, green: 0.77, blue: 0.99)
-        static let todoBadgeFill = Color.blue.opacity(0.22)
+        static let todoBadgeTint = Color(red: 0.73, green: 0.66, blue: 0.99)
+        static let todoBadgeFill = Color(red: 0.49, green: 0.30, blue: 0.93).opacity(0.24)
         static let syncWarning = Color.orange
         static let checkmarkForeground = Color.black
 
-        static let dragCardFill = Color(red: 0.11, green: 0.12, blue: 0.145)
-        static let toastSurface = Color(red: 0.12, green: 0.13, blue: 0.16)
-        static let mentionPopupSurface = Color(red: 0.075, green: 0.08, blue: 0.095)
-        static let inlineEditorSurface = Color(red: 0.08, green: 0.085, blue: 0.10)
+        static let dragCardFill = Color(red: 0.115, green: 0.108, blue: 0.165)
+        static let toastSurface = Color(red: 0.12, green: 0.115, blue: 0.175)
+        static let mentionPopupSurface = Color(red: 0.075, green: 0.072, blue: 0.11)
+        static let inlineEditorSurface = Color(red: 0.082, green: 0.078, blue: 0.12)
 
         // Surface & border opacities
         static let surfaceDividerOpacity: Double = 0.08

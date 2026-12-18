@@ -62,7 +62,7 @@ extension InboxDrawerView {
                     Text(archive.dateKey)
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.92))
+                        .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.92))
 
                     if !archive.big3.isEmpty {
                         Text("BIG 3 · \(archive.completedBig3Count)/\(archive.big3.count)")
@@ -121,7 +121,7 @@ extension InboxDrawerView {
                 Text(archive.dateKey)
                     .font(.system(size: DrawerTheme.Typography.compactBodySize, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(DrawerTheme.Colors.accentGold)
+                    .foregroundStyle(DrawerTheme.Colors.accentViolet)
 
                 if !archive.big3.isEmpty {
                     Text("BIG 3 · \(archive.completedBig3Count)/\(archive.big3.count)")
@@ -159,7 +159,7 @@ extension InboxDrawerView {
                             Text("BIG 3")
                                 .font(.system(size: DrawerTheme.Typography.microSize, weight: .semibold))
                                 .tracking(1.0)
-                                .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.8))
+                                .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.8))
 
                             ForEach(archive.big3) { item in
                                 archiveBig3Row(item)
@@ -205,7 +205,7 @@ extension InboxDrawerView {
         return HStack(spacing: Space.sm) {
             Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 12))
-                .foregroundStyle(item.isDone ? DrawerTheme.Colors.doneGreen : DrawerTheme.Colors.accentGold.opacity(0.6))
+                .foregroundStyle(item.isDone ? DrawerTheme.Colors.doneViolet : DrawerTheme.Colors.accentViolet.opacity(0.6))
 
             Text(item.text)
                 .font(DrawerTheme.Typography.compactBody)
@@ -226,10 +226,10 @@ extension InboxDrawerView {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(DrawerTheme.Colors.accentGold)
+                        .foregroundStyle(DrawerTheme.Colors.accentViolet)
                         .padding(.horizontal, Space.sm)
                         .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentGold.opacity(0.14)))
+                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentViolet.opacity(0.14)))
                     }
 
                     Button(t.syncToToday) {
@@ -265,7 +265,7 @@ extension InboxDrawerView {
             if item.kind == .todo {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: DrawerTheme.Typography.captionSize))
-                    .foregroundStyle(item.isDone ? DrawerTheme.Colors.doneGreen : Color.white.opacity(0.38))
+                    .foregroundStyle(item.isDone ? DrawerTheme.Colors.doneViolet : Color.white.opacity(0.38))
                     .padding(.top, 2)
             } else {
                 RoundedRectangle(cornerRadius: 2)
@@ -306,10 +306,10 @@ extension InboxDrawerView {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(DrawerTheme.Colors.accentGold)
+                        .foregroundStyle(DrawerTheme.Colors.accentViolet)
                         .padding(.horizontal, Space.sm)
                         .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentGold.opacity(0.14)))
+                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentViolet.opacity(0.14)))
                     }
                 }
             }
@@ -328,9 +328,9 @@ extension InboxDrawerView {
     private var archiveSyncedBadge: some View {
         Text(t.syncedBadge)
             .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-            .foregroundStyle(DrawerTheme.Colors.doneGreen)
+            .foregroundStyle(DrawerTheme.Colors.doneViolet)
             .padding(.horizontal, Space.sm)
             .padding(.vertical, 2)
-            .background(Capsule().fill(DrawerTheme.Colors.doneGreen.opacity(0.14)))
+            .background(Capsule().fill(DrawerTheme.Colors.doneViolet.opacity(0.14)))
     }
 }

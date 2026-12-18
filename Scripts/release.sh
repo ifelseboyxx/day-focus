@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="DayFocus"
-VERSION="${DAY_FOCUS_VERSION:-1.0.0}"
+VERSION="${DAY_FOCUS_VERSION:-1.0.1}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 FINAL_ZIP="$DIST_DIR/DayFocus-${VERSION}-macOS-arm64.zip"

@@ -39,12 +39,12 @@ Your calm daily inbox living quietly inside the top bezel of your Mac: capture t
 ## Look
 
 - **Dual-surface identity**:
-  - The **Top-Bezel Canvas** uses an intentional deep obsidian palette (`#050507`) in every appearance so it blends physically into the MacBook display bezel, accented by warm gold (`#F5C26B` focus/active) and emerald green (`#34D399` done).
+  - The **Top-Bezel Canvas** uses an intentional deep obsidian palette (`#060609`) in every appearance so it blends physically into the MacBook display bezel, using a monochrome violet scale: luminous iris violet (`#B894FA` focus/active, `#7C3AED` on light surfaces) paired with calm muted lavender (`#887CB0` done).
   - The **Settings Window** and system dialogs use native macOS light/dark `Form(.grouped)` surfaces following the user's macOS appearance and accent color. (Decided by the agent for native HIG alignment.)
 
 ## Design plan
 
-- **Liquid Glass App Icon**: Replace the baked flat mini-UI icon with a layered `Icon/AppIcon.icon` (obsidian gradient tile + two-layer 45-degree warm-gold and frosted-white folded checkmark layers) compiled with `actool` into `Assets.car` + `AppIcon.icns`, verified at 256pt/32pt/16pt across Default, Dark, Tinted, and Clear looks.
+- **Liquid Glass App Icon**: Replace the baked flat mini-UI icon with a layered `Icon/AppIcon.icon` (mineral amethyst-violet gradient tile `#613BC2` + two-layer 45-degree crystal-white and luminous-lilac folded checkmark layers) compiled with `actool` into `Assets.car` + `AppIcon.icns`, verified at 256pt/32pt/16pt across Default, Dark, Tinted, and Clear looks.
 - **Unified Token & 4pt Grid**: Enforce `>= 10pt` typography everywhere (`micro` bumped from `9.5` to `10`), eliminate off-grid raw spacing (`10`, `6.5`, `5`, `7`), share popover/mention/checkbox primitives, and verify via `grid-lint.sh` + layout probes.
 - **Safety, Keyboard & Accessibility**: Add `DumpStore` Undo stack (`Command + Z` + inline banner) for deletions and carryover dismiss, full row context menus (including `To Note` / `To Task`), Settings completion (exposing `showAmbientDots`, `hoverDwellMilliseconds`, `midnightResetEnabled`, Login Items status, and Shortcuts cheat sheet), full VoiceOver labels, and `@Environment(\.accessibilityReduceMotion)`.
 

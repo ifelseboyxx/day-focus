@@ -161,7 +161,7 @@ extension InboxDrawerView {
                         }
                         Text(focusLabel)
                             .font(DrawerTheme.Typography.stripMedium)
-                            .foregroundStyle(DrawerTheme.Colors.accentGold)
+                            .foregroundStyle(DrawerTheme.Colors.accentViolet)
                             .lineLimit(1)
                             .truncationMode(.tail)
                     } else if showDots {
@@ -200,7 +200,7 @@ extension InboxDrawerView {
                         if let focusLabel {
                             Text(focusLabel)
                                 .font(DrawerTheme.Typography.stripMedium)
-                                .foregroundStyle(DrawerTheme.Colors.accentGold)
+                                .foregroundStyle(DrawerTheme.Colors.accentViolet)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         } else {
@@ -280,19 +280,19 @@ extension InboxDrawerView {
                 Circle()
                     .fill(
                         isDone
-                            ? DrawerTheme.Colors.doneGreen
+                            ? DrawerTheme.Colors.doneViolet
                             : (isFocused
-                                ? DrawerTheme.Colors.accentGold
+                                ? DrawerTheme.Colors.accentViolet
                                 : (isActive ? Color.white.opacity(0.28) : Color.white.opacity(0.14)))
                     )
                     .frame(width: DrawerTheme.Metrics.ambientDotSize, height: DrawerTheme.Metrics.ambientDotSize)
                     .shadow(
                         color: isDone
-                            ? DrawerTheme.Colors.doneGreen.opacity(0.75)
-                            : (isFocused ? DrawerTheme.Colors.accentGold.opacity(0.8) : .clear),
-                        radius: 3.5
+                            ? DrawerTheme.Colors.doneViolet.opacity(0.30)
+                            : (isFocused ? DrawerTheme.Colors.accentViolet.opacity(0.85) : .clear),
+                        radius: isFocused ? 3.5 : 2.0
                     )
-                    .scaleEffect(reduceMotion ? 1.0 : ((isDone || isFocused) ? 1.1 : 1.0))
+                    .scaleEffect(reduceMotion ? 1.0 : (isFocused ? 1.12 : 1.0))
                     .animation(motion(DrawerTheme.Motion.dotPulseSpring), value: isDone)
                     .animation(motion(DrawerTheme.Motion.dotPulseSpring), value: isFocused)
             }

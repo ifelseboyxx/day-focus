@@ -48,7 +48,7 @@ Static boundary checks in `Scripts/validate-repo.py` enforce two strict rules:
 Every day corresponds to one `YYYY-MM-DD.md` file inside `settings.storagePath` (default `~/Documents/DayFocus/`), with optional recurring templates in `<storagePath>/Routines/routines.md`:
 
 1. **Read & Parse**: `DumpStore` reads UTF-8 text from disk and parses YAML frontmatter, optional H1 header, `## Big 3` (capped at 3 items), `## Tasks`, `## Notes` (including indented multiline continuations), and any unmanaged trailing sections (`extraTrailingContent`) via `MarkdownDocumentCodec`.
-2. **Focus Isolation**: **Warm Gold Focus** (`focusedBig3DateKey`, `focusedBig3Text`) and dismissed reminder signatures persist in `settings.json` under `~/Library/Application Support/DayFocus/` so transient UI focus never pollutes **Daily Markdown**.
+2. **Focus Isolation**: **Violet Focus** (`focusedBig3DateKey`, `focusedBig3Text`) and dismissed reminder signatures persist in `settings.json` under `~/Library/Application Support/DayFocus/` so transient UI focus never pollutes **Daily Markdown**.
 3. **Atomic Write & Echo Suppression**: Any mutation renders the updated document, records `lastSyncedMarkdown`, and writes atomically (`Data.write(to:options: .atomic)`). When `DirectoryChangeWatcher` detects a directory rename/write (including atomic temp-file swaps from Obsidian), `DumpStore` debounces for 160 ms and skips reload if the on-disk string equals `lastSyncedMarkdown`.
 4. **Archive & Carryover**: Non-today `YYYY-MM-DD.md` files load into sorted `DayArchive` snapshots for **Past-Day Cherry-Pick** and feed **Morning Whisper** carryover after midnight rollover.
 

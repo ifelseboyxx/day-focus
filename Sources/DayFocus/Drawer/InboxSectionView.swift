@@ -42,12 +42,12 @@ extension InboxDrawerView {
                     } label: {
                         Image(systemName: showCompletedInbox ? "eye" : "eye.slash")
                             .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(showCompletedInbox ? DrawerTheme.Colors.doneGreen.opacity(0.85) : DrawerTheme.Colors.textMuted)
+                            .foregroundStyle(showCompletedInbox ? DrawerTheme.Colors.doneViolet.opacity(0.85) : DrawerTheme.Colors.textMuted)
                             .padding(.horizontal, Space.sm)
                             .padding(.vertical, Space.xs)
                             .background(
                                 Capsule()
-                                    .fill(showCompletedInbox ? DrawerTheme.Colors.doneGreen.opacity(0.12) : Color.clear)
+                                    .fill(showCompletedInbox ? DrawerTheme.Colors.doneViolet.opacity(0.12) : Color.clear)
                             )
                             .contentShape(Capsule())
                     }

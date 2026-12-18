@@ -75,7 +75,7 @@ struct SettingsView: View {
     var t: L10n { store.l10n }
 
     private var appVersionText: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
         return "\(AppMetadata.appName) v\(version)"
     }
 

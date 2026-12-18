@@ -33,7 +33,7 @@ Acceptance:
 - [unit] `DumpStore` enforces max 3 items and preserves order across Markdown reloads.
 Status: done
 
-### S-005 Warm Gold Focus Mode
+### S-005 Violet Focus Mode
 As a user, I focus a single incomplete Big 3 task so its progress halo highlights in the Bezel Drawer and appears inside the collapsed Top Bezel Strip.
 Acceptance:
 - [unit] Focusing one item unfocuses others and persists quietly in `settings.json`.
@@ -95,9 +95,9 @@ Status: done
 As a user, I want a crisp layered Liquid Glass `Icon/AppIcon.icon` compiled with `actool` into `Assets.car` + `AppIcon.icns`, paired with an updated DMG background and accurate README hero images matching the real app UI (`v0.1.4` / current UI without phantom controls).
 Screens: `/tmp/DayFocus-icon.png`, `Resources/DMGBackground.png`, `docs/hero-en.png`, `docs/hero-zh.png`
 Acceptance:
-- [snap] `ictool` contact sheet (`Default`, `Dark`, `TintedDark`, `ClearLight` at 256pt plus `32pt` and `16pt`) renders a crisp, centered folded warm-gold/frosted checkmark without baked frame edges, readable at `16pt`.
+- [snap] `ictool` contact sheet (`Default`, `Dark`, `TintedDark`, `ClearLight` at 256pt plus `32pt` and `16pt`) renders a crisp, centered folded lilac/crystal-white checkmark on a mineral amethyst-violet tile without baked frame edges, readable at `16pt`.
 - [snap] `docs/hero-en.png` and `docs/hero-zh.png` show real controls (item count + completed-visibility eye toggle, `## Tasks` / `## Notes`, header actions) and legible contrast.
-UX: Obsidian surface fill gradient paired with high-contrast warm-gold and frosted-white 45-degree folded checkmark layers; zero SF Symbols inside the app icon layers.
+UX: Mineral amethyst-violet surface fill gradient paired with high-contrast crystal-white and luminous-lilac 45-degree folded checkmark layers; zero SF Symbols inside the app icon layers.
 Status: done
 
 ### S-014 4pt Grid Design Tokens, >=10pt Typography, and Unified Surfaces

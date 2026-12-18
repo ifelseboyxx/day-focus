@@ -1,3 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <path fill="#F6F8FC" d="M 386.2 628.2 L 714.2 300.2 A 62 62 0 0 1 801.8 387.8 L 473.8 715.8 A 62 62 0 0 1 386.2 628.2 Z"/>
+  <defs>
+    <linearGradient id="crystalWhite" x1="0.50" y1="0.00" x2="0.50" y2="1.00">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F2ECFF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#crystalWhite)" d="M 386.2 628.2 L 714.2 300.2 A 62 62 0 0 1 801.8 387.8 L 473.8 715.8 A 62 62 0 0 1 386.2 628.2 Z"/>
 </svg>

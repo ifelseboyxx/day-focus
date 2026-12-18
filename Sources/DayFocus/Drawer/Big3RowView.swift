@@ -16,7 +16,7 @@ extension InboxDrawerView {
                 Text("0\(index + 1)")
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(isDue ? DrawerTheme.Colors.alertRed.opacity(0.88) : DrawerTheme.Colors.accentGold.opacity(0.56))
+                    .foregroundStyle(isDue ? DrawerTheme.Colors.alertRed.opacity(0.88) : DrawerTheme.Colors.accentViolet.opacity(0.56))
                     .frame(width: Space.lg, height: Space.xl)
 
                 CompletionCheckboxView(
@@ -169,7 +169,7 @@ extension InboxDrawerView {
                 .foregroundStyle(
                     item.isDone
                         ? DrawerTheme.Colors.textDim
-                        : (isDue ? Color.white.opacity(0.97) : (item.isFocused ? DrawerTheme.Colors.accentGold : Color.white.opacity(0.93)))
+                        : (isDue ? Color.white.opacity(0.97) : (item.isFocused ? DrawerTheme.Colors.accentViolet : Color.white.opacity(0.93)))
                 )
                 .strikethrough(item.isDone, color: Color.white.opacity(0.28))
                 .lineLimit(2)
@@ -236,9 +236,9 @@ extension InboxDrawerView {
             HStack(spacing: Space.xs) {
                 if item.isFocused {
                     Circle()
-                        .fill(DrawerTheme.Colors.accentGold)
+                        .fill(DrawerTheme.Colors.accentViolet)
                         .frame(width: DrawerTheme.Metrics.ambientDotSize, height: DrawerTheme.Metrics.ambientDotSize)
-                        .shadow(color: DrawerTheme.Colors.accentGold.opacity(0.85), radius: 3.5)
+                        .shadow(color: DrawerTheme.Colors.accentViolet.opacity(0.85), radius: 3.5)
                 }
                 scheduledReminderPill(
                     time: reminder,
@@ -250,16 +250,16 @@ extension InboxDrawerView {
         } else if item.isFocused && !item.isDone {
             HStack(spacing: Space.xs) {
                 Circle()
-                    .fill(DrawerTheme.Colors.accentGold)
+                    .fill(DrawerTheme.Colors.accentViolet)
                     .frame(width: DrawerTheme.Metrics.ambientDotSize, height: DrawerTheme.Metrics.ambientDotSize)
-                    .shadow(color: DrawerTheme.Colors.accentGold.opacity(0.85), radius: 3.5)
+                    .shadow(color: DrawerTheme.Colors.accentViolet.opacity(0.85), radius: 3.5)
                 Text(t.inFocusBadge)
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                    .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.92))
+                    .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.92))
             }
             .padding(.horizontal, Space.sm)
             .padding(.vertical, 2)
-            .background(Capsule().fill(DrawerTheme.Colors.accentGold.opacity(0.12)))
+            .background(Capsule().fill(DrawerTheme.Colors.accentViolet.opacity(0.12)))
             .transition(.opacity)
         }
     }
@@ -323,13 +323,13 @@ extension InboxDrawerView {
                 } label: {
                     Image(systemName: "scope")
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(item.isFocused ? DrawerTheme.Colors.accentGold : Color.white.opacity(0.58))
+                        .foregroundStyle(item.isFocused ? DrawerTheme.Colors.accentViolet : Color.white.opacity(0.58))
                         .frame(width: Space.xl, height: Space.xl)
                         .background(
                             RoundedRectangle(cornerRadius: Radius.xs)
                                 .fill(
                                     item.isFocused
-                                        ? DrawerTheme.Colors.accentGold.opacity(0.18)
+                                        ? DrawerTheme.Colors.accentViolet.opacity(0.18)
                                         : Color.white.opacity(DrawerTheme.Colors.surfaceChipOpacity)
                                 )
                         )
@@ -384,19 +384,19 @@ extension InboxDrawerView {
         } else if isDue {
             DrawerTheme.Colors.alertRed.opacity(isHovered ? 0.14 : 0.10)
         } else if isFocusedActive {
-            DrawerTheme.Colors.accentGold.opacity(isHovered ? 0.11 : 0.08)
+            DrawerTheme.Colors.accentViolet.opacity(isHovered ? 0.11 : 0.08)
         } else {
             Color.white.opacity(isHovered ? DrawerTheme.Colors.surfaceCardHoverOpacity : DrawerTheme.Colors.surfaceCardOpacity)
         }
 
         let borderColor: Color = if isBeingDragged {
-            DrawerTheme.Colors.accentGold.opacity(0.55)
+            DrawerTheme.Colors.accentViolet.opacity(0.55)
         } else if isConfirmingDelete {
             DrawerTheme.Colors.deleteRed.opacity(0.42)
         } else if isDue {
             DrawerTheme.Colors.alertRed.opacity(0.50)
         } else if isFocusedActive {
-            DrawerTheme.Colors.accentGold.opacity(0.38)
+            DrawerTheme.Colors.accentViolet.opacity(0.38)
         } else {
             Color.white.opacity(isHovered ? DrawerTheme.Colors.borderHoverOpacity : DrawerTheme.Colors.borderSubtleOpacity)
         }

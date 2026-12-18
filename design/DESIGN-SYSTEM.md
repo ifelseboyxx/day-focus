@@ -12,12 +12,13 @@ DayFocus pairs an intentional hardware-blending obsidian canvas (`BezelDrawerPan
 
 ## Colors
 
-- **Obsidian Surface**: `bezelObsidian` (`#050507`) for the top-bezel silhouette; translucent subtle white steps (`0.04` hover, `0.06` card, `0.10` hairline, `0.14` subtle separator) for layering without harsh borders.
+- **Obsidian Surface**: `bezelObsidian` (`#060609`) for the top-bezel silhouette; translucent subtle white steps (`0.04` hover, `0.06` card, `0.10` hairline, `0.14` subtle separator) for layering without harsh borders.
 - **Text Ink**: High-legibility `textPrimary` (`0.94`), `textSecondary` (`0.68`), `textMuted` (`0.52`), `textDim` (`0.42`, bumped for readable metadata/completed contrast), `textPlaceholder` (`0.38`), `textFaint` (`0.34`).
 - **Semantic Accents**:
-  - `accentGold` (`#F5C26B`): Big 3 badge, Focus Mode halo/strip dot, active reminder badge, drop well accent.
-  - `doneGreen` (`#34D399`): completed checkboxes and settled status dots.
-  - `noteSlate` (`#808694`): vertical note pill bar.
+  - `accentViolet` (`#B894FA` on dark bezel; adaptive `#7C3AED` / `#B894FA` on light/dark menu bar): Big 3 badge, Violet Focus halo/strip dot, active reminder badge, drop well accent.
+  - `doneViolet` (`#887CB0` on dark bezel; adaptive `#6E6291` / `#887CB0` on light/dark menu bar): calm muted-lavender completed checkboxes and settled status dots in the monochrome violet scale.
+  - `noteSlate` (`#8A87A3`): vertical note pill bar.
+  - `vaultAccent` (`#AB9CFA`): neutral Vault Marker icon tint.
   - `alertRed` (`#FB7185`): destructive delete confirmation and failure dot.
   - `dueWarmGlow` (`#FCA5A5`): pulsing/lit due-reminder ring and strip pop highlight.
 - **Native Settings**: Uses semantic system materials, `.formStyle(.grouped)`, system accent `.tint`, and native Light/Dark adaptation without overriding `NSApp.appearance`.

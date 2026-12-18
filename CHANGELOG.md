@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-18
+
+### Changed
+
+- Refresh visual identity to a monochrome mineral **Iris Violet** scale (**Violet Focus**): replace `DrawerTheme.Colors.accentGold` with `accentViolet` (`#B894FA` on dark bezel) and `doneGreen` with calm muted lavender `doneViolet` (`#887CB0` on dark bezel), adapt menu bar status dots across light (`#7C3AED` / `#6E6291`) and dark (`#B894FA` / `#887CB0`) menu bars in `StatusDotPalette`, and tint Vault/Todo surfaces accordingly.
+- Redesign `Icon/AppIcon.icon` to a mineral amethyst-violet (`#613BC2`) Liquid Glass tile with layered crystal-white and luminous-lilac checkmark planes, recompiling `Resources/Assets.car`, `Resources/AppIcon.icns`, and `Resources/AppIcon-1024.png`.
+- Redesign README product showcase (`docs/hero-en.png`, `docs/hero-zh.png`) into an airy pearl-lavender editorial bento layout and refresh `Resources/DMGBackground.png` and README badges to match.
+
 ## [1.0.0] - 2026-12-18
 
 ### Added
@@ -23,5 +31,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Evolved from the MIT-licensed `qizong007/today-dump` v0.1.3 baseline, preserving upstream MIT copyright alongside `ifelseboyxx` in `LICENSE` and keeping read compatibility for legacy `type: today-dump` daily Markdown frontmatter.
 
-[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ifelseboyxx/day-focus/releases/tag/v1.0.0

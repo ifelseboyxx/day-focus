@@ -9,16 +9,16 @@
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/下载-v1.0.0%20(.dmg)-F5C26B?style=for-the-badge&logo=apple&logoColor=000000" alt="下载 v1.0.0 DMG" />
+      <img src="https://img.shields.io/badge/下载-v1.0.1%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="下载 v1.0.1 DMG" />
     </a>
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/macOS-14%2B-111319?style=flat-square" alt="macOS 14+" />
-    <img src="https://img.shields.io/badge/架构-Apple%20Silicon-111319?style=flat-square" alt="Apple Silicon" />
-    <img src="https://img.shields.io/badge/Swift-6.0-111319?style=flat-square" alt="Swift 6" />
-    <img src="https://img.shields.io/badge/存储-纯%20Markdown-111319?style=flat-square" alt="纯 Markdown" />
-    <img src="https://img.shields.io/badge/License-MIT-111319?style=flat-square" alt="MIT License" />
+    <img src="https://img.shields.io/badge/macOS-14%2B-6D28D9?style=flat-square&labelColor=F3F0FF" alt="macOS 14+" />
+    <img src="https://img.shields.io/badge/架构-Apple%20Silicon-6D28D9?style=flat-square&labelColor=F3F0FF" alt="Apple Silicon" />
+    <img src="https://img.shields.io/badge/Swift-6.0-6D28D9?style=flat-square&labelColor=F3F0FF" alt="Swift 6" />
+    <img src="https://img.shields.io/badge/存储-纯%20Markdown-6D28D9?style=flat-square&labelColor=F3F0FF" alt="纯 Markdown" />
+    <img src="https://img.shields.io/badge/License-MIT-6D28D9?style=flat-square&labelColor=F3F0FF" alt="MIT License" />
   </p>
 
   <p>
@@ -42,14 +42,14 @@
       <p>以非对称有机非线性弹簧从屏幕顶部边缘展开，支持多屏自动跟随指针；自由选择悬停、点击或仅菜单栏唤出。</p>
     </td>
     <td width="50%" valign="top">
-      <h3>Big 3 与暖金专注</h3>
-      <p>1 至 3 项动态重点，无空槽焦虑，支持 120Hz 原生拖拽改序；可将当前最想攻克的 1 件事点亮为<strong>暖金专注</strong>，收起态顶栏常驻显示任务标题。</p>
+      <h3>Big 3 与暮紫专注</h3>
+      <p>1 至 3 项动态重点，无空槽焦虑，支持 120Hz 原生拖拽改序；可将当前最想攻克的 1 件事点亮为<strong>暮紫专注</strong>，收起态顶栏常驻显示任务标题。</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
       <h3>三色呼吸信号灯</h3>
-      <p>菜单栏与顶栏 <code>• • •</code> 实时映射 Big 3 状态：翠绿已完成、暖金专注中、静谧灰待办，常驻待机接近 0% CPU 占用。</p>
+      <p>菜单栏与顶栏 <code>• • •</code> 实时映射 Big 3 状态：高光鸢尾紫专注中、沉静雾薰衣草已完成、静谧灰待办，常驻待机接近 0% CPU 占用。</p>
     </td>
     <td width="50%" valign="top">
       <h3>纯 Markdown · 自动识别 Vault</h3>
@@ -97,7 +97,7 @@ type: day-focus
 
 ## 下载安装
 
-1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.0.0-macOS-arm64.dmg`**。
+1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.0.1-macOS-arm64.dmg`**。
 2. 打开 `.dmg`，将 **DayFocus.app** 拖入 **Applications**。
 3. 打开即可使用（若使用无 Developer ID 签名的本地或 CI ad-hoc 构建，首次打开需在「系统设置 -> 隐私与安全性」中允许运行）。
 

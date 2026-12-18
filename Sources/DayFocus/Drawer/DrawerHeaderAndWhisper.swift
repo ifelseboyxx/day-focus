@@ -26,7 +26,7 @@ extension InboxDrawerView {
                 HStack(spacing: Space.xs) {
                     Image(systemName: uiState.showArchiveView ? "chevron.left" : "calendar")
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(uiState.showArchiveView ? DrawerTheme.Colors.accentGold : Color.white.opacity(0.72))
+                        .foregroundStyle(uiState.showArchiveView ? DrawerTheme.Colors.accentViolet : Color.white.opacity(0.72))
                     Text(
                         inDetail
                             ? t.archiveListTitle
@@ -61,7 +61,7 @@ extension InboxDrawerView {
                 } label: {
                     Image(systemName: uiState.showArchiveView ? "archivebox.fill" : "archivebox")
                         .font(.system(size: DrawerTheme.Typography.stripSize, weight: .medium))
-                        .foregroundStyle(uiState.showArchiveView ? DrawerTheme.Colors.accentGold : Color.white.opacity(0.58))
+                        .foregroundStyle(uiState.showArchiveView ? DrawerTheme.Colors.accentViolet : Color.white.opacity(0.58))
                         .frame(width: Space.xxl, height: Space.xxl)
                         .contentShape(Rectangle())
                 }
@@ -74,7 +74,7 @@ extension InboxDrawerView {
                 } label: {
                     Image(systemName: uiState.isPinned ? "pin.fill" : "pin")
                         .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(uiState.isPinned ? DrawerTheme.Colors.accentGold : Color.white.opacity(0.58))
+                        .foregroundStyle(uiState.isPinned ? DrawerTheme.Colors.accentViolet : Color.white.opacity(0.58))
                         .frame(width: Space.xxl, height: Space.xxl)
                         .contentShape(Rectangle())
                 }
@@ -138,7 +138,7 @@ extension InboxDrawerView {
         HStack(spacing: Space.sm) {
             Image(systemName: "sun.horizon")
                 .font(.system(size: DrawerTheme.Typography.captionSize))
-                .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.85))
+                .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.85))
 
             Text(t.morningUnfinished(carryover.totalCount))
                 .font(.system(size: DrawerTheme.Typography.captionSize, weight: .medium))
@@ -153,10 +153,10 @@ extension InboxDrawerView {
             }
             .buttonStyle(.plain)
             .font(.system(size: DrawerTheme.Typography.stripSize, weight: .semibold))
-            .foregroundStyle(DrawerTheme.Colors.accentGold)
+            .foregroundStyle(DrawerTheme.Colors.accentViolet)
             .padding(.horizontal, Space.sm)
             .padding(.vertical, Space.xs)
-            .background(Capsule().fill(DrawerTheme.Colors.accentGold.opacity(0.14)))
+            .background(Capsule().fill(DrawerTheme.Colors.accentViolet.opacity(0.14)))
 
             Button(t.clearWhisper) {
                 withAnimation(motion(DrawerTheme.Motion.mediumEase)) {
@@ -173,10 +173,10 @@ extension InboxDrawerView {
         .padding(.vertical, Space.sm)
         .background(
             RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                .fill(DrawerTheme.Colors.accentGold.opacity(0.06))
+                .fill(DrawerTheme.Colors.accentViolet.opacity(0.06))
                 .overlay(
                     RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                        .strokeBorder(DrawerTheme.Colors.accentGold.opacity(0.18), lineWidth: 0.5)
+                        .strokeBorder(DrawerTheme.Colors.accentViolet.opacity(0.18), lineWidth: 0.5)
                 )
         )
     }
@@ -221,12 +221,12 @@ extension InboxDrawerView {
                             .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium, design: .monospaced))
                             .opacity(0.75)
                     }
-                    .foregroundStyle(DrawerTheme.Colors.accentGold)
+                    .foregroundStyle(DrawerTheme.Colors.accentViolet)
                     .padding(.horizontal, Space.sm)
                     .padding(.vertical, 2)
                     .background(
                         RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                            .fill(DrawerTheme.Colors.accentGold.opacity(0.16))
+                            .fill(DrawerTheme.Colors.accentViolet.opacity(0.16))
                     )
                 }
                 .buttonStyle(.plain)
@@ -252,7 +252,7 @@ extension InboxDrawerView {
                             .help(t.detectedVaultHelp(vault.vaultName))
                     } else {
                         Circle()
-                            .fill(DrawerTheme.Colors.doneGreen.opacity(0.75))
+                            .fill(DrawerTheme.Colors.doneViolet.opacity(0.82))
                             .frame(width: DrawerTheme.Metrics.footerDotSize, height: DrawerTheme.Metrics.footerDotSize)
                     }
                     Text(uiState.showArchiveView ? "\(t.todayBadge) · \(fileName)" : fileName)
@@ -274,12 +274,12 @@ extension InboxDrawerView {
                         VaultBadgeIcon(size: DrawerTheme.Metrics.vaultBadgeDrawerSize)
                     } else {
                         Circle()
-                            .fill(DrawerTheme.Colors.accentGold.opacity(0.9))
+                            .fill(DrawerTheme.Colors.accentViolet.opacity(0.9))
                             .frame(width: DrawerTheme.Metrics.footerDotSize, height: DrawerTheme.Metrics.footerDotSize)
                     }
                     Text(t.externalSynced)
                         .font(.system(size: 10.5))
-                        .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.85))
+                        .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.85))
                 }
             }
             .buttonStyle(.plain)

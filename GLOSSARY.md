@@ -5,7 +5,7 @@
 These canonical terms govern English engineering documentation, issue specs, and tests. Localized user-facing docs (`README.zh-CN.md`) use natural Chinese equivalents while preserving fixed technical names such as `Big 3`, `Markdown`, and `Vault`.
 
 **Top Bezel Strip**:
-The collapsed, ambient top-edge pill anchored at the top center of the active display (flanking any physical camera housing), displaying **Status Dots** and an active **Warm Gold Focus** task or due reminder summary.
+The collapsed, ambient top-edge pill anchored at the top center of the active display (flanking any physical camera housing), displaying **Status Dots** and an active **Violet Focus** task or due reminder summary.
 _Avoid_: Notch bar, mini pill, status bar strip
 
 **Bezel Drawer**:
@@ -16,12 +16,12 @@ _Avoid_: Dropdown window, popup panel, side drawer
 The ordered list of 0 to 3 daily top priorities rendered as cards at the top of the **Bezel Drawer** and persisted under `## Big 3` in **Daily Markdown**, without empty placeholder slots.
 _Avoid_: Top 3, pinned goals, priority slots
 
-**Warm Gold Focus**:
-The single active priority highlight mode on an incomplete **Big 3** item (`isFocused`), styled with warm gold accents inside the **Bezel Drawer** and surfaced in the collapsed **Top Bezel Strip**, persisted quietly in `settings.json` without cluttering **Daily Markdown**.
+**Violet Focus**:
+The single active priority highlight mode on an incomplete **Big 3** item (`isFocused`), styled with luminous iris-violet accents inside the **Bezel Drawer** and surfaced in the collapsed **Top Bezel Strip**, persisted quietly in `settings.json` without cluttering **Daily Markdown**.
 _Avoid_: Highlighted task, active pin, spotlight mode
 
 **Status Dots**:
-The live circular indicators rendered in both the macOS menu bar icon and the **Top Bezel Strip** reflecting **Big 3** states (emerald for done, warm gold for focusing, ring or dim for pending or empty).
+The live circular indicators rendered in both the macOS menu bar icon and the **Top Bezel Strip** reflecting **Big 3** states (muted lavender for done, luminous iris violet for focusing, ring or dim for pending or empty).
 _Avoid_: Traffic lights, progress LEDs, indicator dots
 
 **Unified Inbox**:

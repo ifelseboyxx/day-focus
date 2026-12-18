@@ -287,7 +287,7 @@ struct DumpStoreTests {
         #expect(try String(contentsOf: pastURL, encoding: .utf8) == pastMD)
     }
 
-    @Test("Big 3 Warm Gold focus is exclusive, persists cleanly, and clears on completion")
+    @Test("Big 3 Violet Focus is exclusive, persists cleanly, and clears on completion")
     func big3FocusExclusiveState() throws {
         let (settingsDir, notesDir) = try makeTempPair()
         defer { try? FileManager.default.removeItem(at: settingsDir.deletingLastPathComponent()) }
@@ -318,7 +318,7 @@ struct DumpStoreTests {
         store.reloadFromDisk(force: true)
         #expect(store.document.big3Items[1].isFocused == true)
 
-        // Completing focused item turns off amber focus and turns on green completion
+        // Completing focused item turns off violet focus and marks item completed
         let currentSecondID = store.document.big3Items[1].id
         #expect(store.toggleBig3(id: currentSecondID) == true)
         #expect(store.document.big3Items[1].isDone == true)

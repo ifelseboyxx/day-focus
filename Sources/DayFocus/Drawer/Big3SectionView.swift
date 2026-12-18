@@ -8,7 +8,7 @@ extension InboxDrawerView {
                 Text("BIG 3")
                     .font(DrawerTheme.Typography.sectionLabel)
                     .tracking(DrawerTheme.Typography.sectionTracking)
-                    .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.88))
+                    .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.88))
 
                 if !store.document.big3Items.isEmpty {
                     Text("\(store.completedBig3Count) / \(store.activeBig3Count)")
@@ -31,10 +31,10 @@ extension InboxDrawerView {
                             Text(t.useYesterdayBig3(store.previousDayBig3Candidates.count))
                                 .font(.system(size: 10.5, weight: .medium))
                         }
-                        .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.92))
+                        .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.92))
                         .padding(.horizontal, Space.sm)
                         .padding(.vertical, Space.xs)
-                        .background(Capsule().fill(DrawerTheme.Colors.accentGold.opacity(0.13)))
+                        .background(Capsule().fill(DrawerTheme.Colors.accentViolet.opacity(0.13)))
                     }
                     .buttonStyle(.plain)
                     .help(t.useYesterdayHelp)
@@ -89,7 +89,7 @@ extension InboxDrawerView {
             HStack(spacing: Space.sm) {
                 Image(systemName: "sparkle")
                     .font(.system(size: DrawerTheme.Typography.pillSize))
-                    .foregroundStyle(DrawerTheme.Colors.accentGold.opacity(0.55))
+                    .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.55))
                     .frame(width: Space.lg)
 
                 TextField(
@@ -149,7 +149,7 @@ extension InboxDrawerView {
                         RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                             .strokeBorder(
                                 focusTarget == .newBig3
-                                    ? DrawerTheme.Colors.accentGold.opacity(0.42)
+                                    ? DrawerTheme.Colors.accentViolet.opacity(0.42)
                                     : Color.white.opacity(DrawerTheme.Colors.borderCardOpacity),
                                 lineWidth: 0.6
                             )

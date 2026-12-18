@@ -323,10 +323,10 @@ extension InboxDrawerView {
                     Text("Big 3")
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                 }
-                .foregroundStyle(DrawerTheme.Colors.accentGold)
+                .foregroundStyle(DrawerTheme.Colors.accentViolet)
                 .padding(.horizontal, Space.sm)
                 .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentGold.opacity(0.14)))
+                .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentViolet.opacity(0.14)))
             }
             .buttonStyle(.plain)
             .help(t.pinToBig3Help)

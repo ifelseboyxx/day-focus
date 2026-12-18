@@ -50,7 +50,7 @@ struct CompletionCheckboxView: View {
 
     private var strokeColor: Color {
         if isDue { return DrawerTheme.Colors.alertRed }
-        if isFocused { return DrawerTheme.Colors.accentGold }
+        if isFocused { return DrawerTheme.Colors.accentViolet }
         return Color.white.opacity(0.40)
     }
 
@@ -68,7 +68,7 @@ struct CompletionCheckboxView: View {
             ZStack {
                 if isDone {
                     Circle()
-                        .fill(DrawerTheme.Colors.doneGreen)
+                        .fill(DrawerTheme.Colors.doneViolet)
                         .frame(width: size, height: size)
                     Image(systemName: "checkmark")
                         .font(.system(size: max(9, size * 0.56), weight: .bold))
@@ -83,7 +83,7 @@ struct CompletionCheckboxView: View {
                             .frame(width: size, height: size)
                     } else if isFocused {
                         Circle()
-                            .fill(DrawerTheme.Colors.accentGold.opacity(0.20))
+                            .fill(DrawerTheme.Colors.accentViolet.opacity(0.20))
                             .frame(width: size, height: size)
                     }
                 }

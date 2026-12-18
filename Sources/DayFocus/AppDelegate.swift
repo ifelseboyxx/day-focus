@@ -144,7 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// Renders a crisp dot menu bar icon reflecting Big 3 states:
-    /// Emerald = completed, Warm Gold = in focus, Ring = pending, Dim = empty.
+    /// Muted Lavender = completed, Iris Violet = in focus, Ring = pending, Dim = empty.
     /// Reads live NSAppearance.currentDrawing() inside drawingHandler for zero-CPU wallpaper adaptation.
     private func updateStatusItemIcon(force: Bool = false) {
         guard let button = statusItem.button else { return }
@@ -179,19 +179,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
                     switch dotStates[i] {
                     case .done:
-                        let glowRect = dotRect.insetBy(dx: -1.1, dy: -1.1)
-                        StatusDotPalette.doneGlow.setFill()
+                        let glowRect = dotRect.insetBy(dx: -1.0, dy: -1.0)
+                        StatusDotPalette.doneGlow(isDarkBar: isDarkBar).setFill()
                         NSBezierPath(ovalIn: glowRect).fill()
 
-                        StatusDotPalette.doneFill.setFill()
+                        StatusDotPalette.doneFill(isDarkBar: isDarkBar).setFill()
                         NSBezierPath(ovalIn: dotRect).fill()
 
                     case .focused:
                         let glowRect = dotRect.insetBy(dx: -1.2, dy: -1.2)
-                        StatusDotPalette.focusedGlow.setFill()
+                        StatusDotPalette.focusedGlow(isDarkBar: isDarkBar).setFill()
                         NSBezierPath(ovalIn: glowRect).fill()
 
-                        StatusDotPalette.focusedFill.setFill()
+                        StatusDotPalette.focusedFill(isDarkBar: isDarkBar).setFill()
                         NSBezierPath(ovalIn: dotRect).fill()
 
                     case .pending:
