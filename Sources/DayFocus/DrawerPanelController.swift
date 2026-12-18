@@ -47,7 +47,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         super.init()
         setupPanel()
         installMonitors()
-        refreshVisibilityAndPosition(animated: false)
+        refreshVisibilityAndPosition()
     }
 
     deinit {
@@ -98,6 +98,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         cancelTransitionTasks()
         uiState.isReminderPopped = false
         panel.ignoresMouseEvents = false
+        panel.acceptsMouseMovedEvents = true
 
         store.checkMidnightRollover()
         store.evaluateReminders(emitTrigger: false)
@@ -210,6 +211,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
 
         panel.allowsKeyActivation = false
         panel.ignoresMouseEvents = true
+        panel.acceptsMouseMovedEvents = false
         panel.resignKey()
         syncMouseMoveMonitorState()
 

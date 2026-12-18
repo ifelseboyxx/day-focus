@@ -268,104 +268,102 @@ extension SettingsView {
     }
 
     private func routineRow(_ item: RoutineItem, index: Int, total: Int) -> some View {
-        let isHovered = hoveredRoutineID == item.id
         let isEditingTime = editingReminderRoutineID == item.id
 
-        return HStack(spacing: Space.sm) {
-            Circle()
-                .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.2)
-                .frame(width: 12, height: 12)
-                .frame(width: Space.lg)
+        return HoverScope { isHovered in
+            HStack(spacing: Space.sm) {
+                Circle()
+                    .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.2)
+                    .frame(width: 12, height: 12)
+                    .frame(width: Space.lg)
 
-            if editingRoutineID == item.id {
-                TextField("", text: $editingRoutineText)
-                    .textFieldStyle(.plain)
-                    .labelsHidden()
-                    .font(DrawerTheme.Typography.body)
-                    .focused($focusedRoutineEditID, equals: item.id)
-                    .onSubmit {
-                        commitRoutineEdit(id: item.id)
-                    }
-                    .onExitCommand {
-                        editingRoutineID = nil
-                    }
-                    .onChange(of: focusedRoutineEditID) { oldVal, newVal in
-                        if oldVal == item.id && newVal != item.id && editingRoutineID == item.id {
+                if editingRoutineID == item.id {
+                    TextField("", text: $editingRoutineText)
+                        .textFieldStyle(.plain)
+                        .labelsHidden()
+                        .font(DrawerTheme.Typography.body)
+                        .focused($focusedRoutineEditID, equals: item.id)
+                        .onSubmit {
                             commitRoutineEdit(id: item.id)
                         }
-                    }
-            } else {
-                Text(item.text)
-                    .font(DrawerTheme.Typography.body)
-                    .lineLimit(2)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .help(item.text.count > 60 ? item.text : "")
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) {
-                        beginRoutineEdit(item)
-                    }
-            }
-
-            if isHovered || isEditingTime {
-                HStack(spacing: Space.sm) {
-                    if total > 1 {
-                        Button { store.moveRoutine(id: item.id, by: -1) } label: {
-                            Image(systemName: "chevron.up")
+                        .onExitCommand {
+                            editingRoutineID = nil
                         }
-                        .disabled(index == 0)
-                        .accessibilityLabel(t.moveUpAction)
-
-                        Button { store.moveRoutine(id: item.id, by: 1) } label: {
-                            Image(systemName: "chevron.down")
+                        .onChange(of: focusedRoutineEditID) { oldVal, newVal in
+                            if oldVal == item.id && newVal != item.id && editingRoutineID == item.id {
+                                commitRoutineEdit(id: item.id)
+                            }
                         }
-                        .disabled(index == total - 1)
-                        .accessibilityLabel(t.moveDownAction)
-                    }
-
-                    Button {
-                        if isEditingTime { editingReminderRoutineID = nil }
-                        store.removeRoutine(id: item.id)
-                    } label: {
-                        Image(systemName: "trash")
-                    }
-                    .help(t.deleteHelp)
-                    .accessibilityLabel(t.deleteHelp)
-                }
-                .buttonStyle(.borderless)
-                .font(.system(size: DrawerTheme.Typography.stripSize))
-                .foregroundStyle(.secondary)
-            }
-
-            Button {
-                openRoutineReminderEditor(for: item)
-            } label: {
-                if let time = item.reminderTime {
-                    routineTimeChip(time)
                 } else {
-                    Image(systemName: "alarm")
-                        .font(.system(size: DrawerTheme.Typography.bodySize))
-                        .foregroundStyle(isHovered ? .secondary : .tertiary)
-                        .frame(width: Space.xxl, height: Space.xl)
+                    Text(item.text)
+                        .font(DrawerTheme.Typography.body)
+                        .lineLimit(2)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .help(item.text.count > 60 ? item.text : "")
                         .contentShape(Rectangle())
+                        .onTapGesture(count: 2) {
+                            beginRoutineEdit(item)
+                        }
+                }
+
+                if isHovered || isEditingTime {
+                    HStack(spacing: Space.sm) {
+                        if total > 1 {
+                            Button { store.moveRoutine(id: item.id, by: -1) } label: {
+                                Image(systemName: "chevron.up")
+                            }
+                            .disabled(index == 0)
+                            .accessibilityLabel(t.moveUpAction)
+
+                            Button { store.moveRoutine(id: item.id, by: 1) } label: {
+                                Image(systemName: "chevron.down")
+                            }
+                            .disabled(index == total - 1)
+                            .accessibilityLabel(t.moveDownAction)
+                        }
+
+                        Button {
+                            if isEditingTime { editingReminderRoutineID = nil }
+                            store.removeRoutine(id: item.id)
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .help(t.deleteHelp)
+                        .accessibilityLabel(t.deleteHelp)
+                    }
+                    .buttonStyle(.borderless)
+                    .font(.system(size: DrawerTheme.Typography.stripSize))
+                    .foregroundStyle(.secondary)
+                }
+
+                Button {
+                    openRoutineReminderEditor(for: item)
+                } label: {
+                    if let time = item.reminderTime {
+                        routineTimeChip(time)
+                    } else {
+                        Image(systemName: "alarm")
+                            .font(.system(size: DrawerTheme.Typography.bodySize))
+                            .foregroundStyle(isHovered ? .secondary : .tertiary)
+                            .frame(width: Space.xxl, height: Space.xl)
+                            .contentShape(Rectangle())
+                    }
+                }
+                .buttonStyle(.plain)
+                .help(item.reminderTime != nil ? t.editReminderHelp : t.setReminderHelp)
+                .accessibilityLabel(item.reminderTime != nil ? t.editReminderHelp : t.setReminderHelp)
+                .popover(
+                    isPresented: Binding(
+                        get: { editingReminderRoutineID == item.id },
+                        set: { if !$0 { editingReminderRoutineID = nil } }
+                    ),
+                    arrowEdge: .bottom
+                ) {
+                    routineReminderPopover(for: item)
                 }
             }
-            .buttonStyle(.plain)
-            .help(item.reminderTime != nil ? t.editReminderHelp : t.setReminderHelp)
-            .accessibilityLabel(item.reminderTime != nil ? t.editReminderHelp : t.setReminderHelp)
-            .popover(
-                isPresented: Binding(
-                    get: { editingReminderRoutineID == item.id },
-                    set: { if !$0 { editingReminderRoutineID = nil } }
-                ),
-                arrowEdge: .bottom
-            ) {
-                routineReminderPopover(for: item)
-            }
-        }
-        .contentShape(Rectangle())
-        .onHover { hovering in
-            hoveredRoutineID = hovering ? item.id : (hoveredRoutineID == item.id ? nil : hoveredRoutineID)
+            .contentShape(Rectangle())
         }
         .contextMenu {
             Button(t.editAction) { beginRoutineEdit(item) }

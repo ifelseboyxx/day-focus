@@ -3,7 +3,6 @@ import DayFocusCore
 
 extension InboxDrawerView {
     func inboxRow(_ item: InboxItem) -> some View {
-        let isHovered = hoveringInboxID == item.id
         let isEditing = editingInboxID == item.id
         let isBeingDragged = draggingInboxID == item.id
         let isConfirmingDelete = pendingDelete == .inbox(item.id)
@@ -12,34 +11,33 @@ extension InboxDrawerView {
         let isReminderDismissed = item.kind == .todo && store.isReminderDismissed(inbox: item)
 
         return VStack(spacing: Space.xs) {
-            HStack(alignment: .center, spacing: Space.sm) {
-                inboxLeadingMarker(item: item, isDue: isDue, isEditingReminder: isEditingReminder)
-                inboxRowContent(item: item, isEditing: isEditing, isDue: isDue)
+            HoverScope { isHovered in
+                HStack(alignment: .center, spacing: Space.sm) {
+                    inboxLeadingMarker(item: item, isDue: isDue, isEditingReminder: isEditingReminder)
+                    inboxRowContent(item: item, isEditing: isEditing, isDue: isDue)
 
-                if !isEditing {
-                    inboxTrailingAccessory(
-                        item: item,
-                        isHovered: isHovered,
-                        isConfirmingDelete: isConfirmingDelete,
-                        isEditingReminder: isEditingReminder,
-                        isDue: isDue,
-                        isReminderDismissed: isReminderDismissed
-                    )
+                    if !isEditing {
+                        inboxTrailingAccessory(
+                            item: item,
+                            isHovered: isHovered,
+                            isConfirmingDelete: isConfirmingDelete,
+                            isEditingReminder: isEditingReminder,
+                            isDue: isDue,
+                            isReminderDismissed: isReminderDismissed
+                        )
+                    }
                 }
-            }
-            .padding(.horizontal, Space.sm)
-            .padding(.vertical, Space.sm)
-            .background(
-                inboxRowBackground(
-                    isHovered: isHovered,
-                    isEditing: isEditing,
-                    isBeingDragged: isBeingDragged,
-                    isConfirmingDelete: isConfirmingDelete,
-                    isDue: isDue
+                .padding(.horizontal, Space.sm)
+                .padding(.vertical, Space.sm)
+                .background(
+                    inboxRowBackground(
+                        isHovered: isHovered,
+                        isEditing: isEditing,
+                        isBeingDragged: isBeingDragged,
+                        isConfirmingDelete: isConfirmingDelete,
+                        isDue: isDue
+                    )
                 )
-            )
-            .onHover { hovering in
-                hoveringInboxID = hovering ? item.id : (hoveringInboxID == item.id ? nil : hoveringInboxID)
             }
             .contextMenu {
                 if !isEditing {

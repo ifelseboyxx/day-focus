@@ -376,8 +376,19 @@ public struct L10n: Sendable {
         pick("有新版本 v\(version)", "有新版本 v\(version)", "v\(version) available")
     }
     public var updateFailedShort: String { pick("检查失败", "檢查失敗", "Check failed") }
+    public var updateWindowTitle: String { pick("软件更新", "軟體更新", "Software Update") }
     public func updateAvailableTitle(_ version: String) -> String {
         pick("\(AppMetadata.appName) v\(version) 已发布", "\(AppMetadata.appName) v\(version) 已發佈", "\(AppMetadata.appName) v\(version) is available")
+    }
+    public func updateVersionTransition(current: String, latest: String) -> String {
+        pick("当前版本 v\(current) -> v\(latest)", "目前版本 v\(current) -> v\(latest)", "v\(current) -> v\(latest)")
+    }
+    public var updateNotesEmptyFallback: String {
+        pick(
+            "点击下方「查看详情」前往 GitHub 查看完整更新内容。",
+            "點擊下方「查看詳情」前往 GitHub 查看完整更新內容。",
+            "Click Release Notes below to view the full changelog on GitHub."
+        )
     }
     public func updateAvailableBody(current: String, notes: String) -> String {
         let head = pick("你正在使用 v\(current)。", "你正在使用 v\(current)。", "You have v\(current).")

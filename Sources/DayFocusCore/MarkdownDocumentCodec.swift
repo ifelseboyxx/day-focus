@@ -274,14 +274,17 @@ public enum MarkdownDocumentCodec {
         let reminderTime: ReminderTime?
     }
 
+    private static let taskBulletRegex = try? NSRegularExpression(pattern: "^[-*]\\s*\\[([ xX])\\]\\s*(.+)$")
+    private static let noteTimestampRegex = try? NSRegularExpression(pattern: "^`(\\d{2}:\\d{2})`\\s*(.*)$")
+    private static let trailingTimestampRegex = try? NSRegularExpression(pattern: "\\s+`(\\d{2}:\\d{2})`$")
+
     private static func parseTaskBullet(
         _ trimmed: String,
         fallbackDate: Date,
         dateKey: String,
         timeZone: TimeZone
     ) -> ParsedTask? {
-        let pattern = "^[-*]\\s*\\[([ xX])\\]\\s*(.+)$"
-        guard let regex = try? NSRegularExpression(pattern: pattern),
+        guard let regex = taskBulletRegex,
               let match = regex.firstMatch(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)),
               let markRange = Range(match.range(at: 1), in: trimmed),
               let bodyRange = Range(match.range(at: 2), in: trimmed) else {
@@ -327,8 +330,7 @@ public enum MarkdownDocumentCodec {
         timeZone: TimeZone
     ) -> ParsedNote? {
         guard let bulletBody = parsePlainBullet(trimmed) else { return nil }
-        let pattern = "^`(\\d{2}:\\d{2})`\\s*(.*)$"
-        if let regex = try? NSRegularExpression(pattern: pattern),
+        if let regex = noteTimestampRegex,
            let match = regex.firstMatch(in: bulletBody, range: NSRange(bulletBody.startIndex..., in: bulletBody)),
            let timeRange = Range(match.range(at: 1), in: bulletBody),
            let textRange = Range(match.range(at: 2), in: bulletBody) {
@@ -346,8 +348,7 @@ public enum MarkdownDocumentCodec {
         dateKey: String,
         timeZone: TimeZone
     ) -> (String, Date, Bool) {
-        let pattern = "\\s+`(\\d{2}:\\d{2})`$"
-        guard let regex = try? NSRegularExpression(pattern: pattern),
+        guard let regex = trailingTimestampRegex,
               let match = regex.firstMatch(in: body, range: NSRange(body.startIndex..., in: body)),
               let fullRange = Range(match.range, in: body),
               let timeRange = Range(match.range(at: 1), in: body) else {
@@ -360,11 +361,21 @@ public enum MarkdownDocumentCodec {
     }
 
     private static func combineDate(dateKey: String, hhmm: String, timeZone: TimeZone) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "yyyy-MM-dd HH:mm"
-        return formatter.date(from: "\(dateKey) \(hhmm)")
+        let dateParts = dateKey.split(separator: "-")
+        let timeParts = hhmm.split(separator: ":")
+        guard dateParts.count == 3, timeParts.count == 2,
+              let year = Int(dateParts[0]),
+              let month = Int(dateParts[1]),
+              let day = Int(dateParts[2]),
+              let hour = Int(timeParts[0]),
+              let minute = Int(timeParts[1]) else {
+            return nil
+        }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        return cal.date(
+            from: DateComponents(timeZone: timeZone, year: year, month: month, day: day, hour: hour, minute: minute)
+        )
     }
 
     private static func isPlaceholderLine(_ text: String) -> Bool {
@@ -377,6 +388,9 @@ public enum MarkdownDocumentCodec {
 }
 
 public enum RoutineDocumentCodec {
+    private static let routineTaskRegex = try? NSRegularExpression(pattern: "^[-*]\\s*\\[[ xX]\\]\\s*(.+)$")
+    private static let routineStampRegex = try? NSRegularExpression(pattern: "\\s+`\\d{2}:\\d{2}`$")
+
     public static func parse(_ markdown: String) -> [RoutineItem] {
         let normalized = markdown.replacingOccurrences(of: "\r\n", with: "\n")
         var lines = normalized.components(separatedBy: "\n")
@@ -388,8 +402,8 @@ public enum RoutineDocumentCodec {
         }
 
         var items: [RoutineItem] = []
-        let taskRegex = try? NSRegularExpression(pattern: "^[-*]\\s*\\[[ xX]\\]\\s*(.+)$")
-        let stampRegex = try? NSRegularExpression(pattern: "\\s+`\\d{2}:\\d{2}`$")
+        let taskRegex = routineTaskRegex
+        let stampRegex = routineStampRegex
 
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)

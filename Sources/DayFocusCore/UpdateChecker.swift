@@ -16,15 +16,152 @@ public struct AppRelease: Equatable, Sendable {
         self.notes = notes
     }
 
-    /// Release notes are written Chinese first, then English, split by a `---` line.
+    /// Release notes are written Chinese first, then English, split by a standalone `---` line.
     public func localizedNotes(for lang: ResolvedLanguage) -> String {
-        let parts = notes
+        let normalized = notes
             .replacingOccurrences(of: "\r\n", with: "\n")
-            .components(separatedBy: "\n---\n")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        guard parts.count >= 2 else { return parts.first ?? "" }
-        return lang == .en ? parts[1] : parts[0]
+            .replacingOccurrences(of: "\r", with: "\n")
+        let lines = normalized.components(separatedBy: "\n")
+        if let separatorIndex = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces) == "---" }) {
+            let firstHalf = lines[..<separatorIndex].joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let secondHalf = lines[(separatorIndex + 1)...].joined(separator: "\n")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !firstHalf.isEmpty && !secondHalf.isEmpty {
+                return lang == .en ? secondHalf : firstHalf
+            }
+            return firstHalf.isEmpty ? secondHalf : firstHalf
+        }
+        return normalized.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    public func localizedSections(for lang: ResolvedLanguage) -> [ReleaseNoteSection] {
+        ReleaseNotesParser.parse(localizedNotes(for: lang))
+    }
+}
+
+public struct ReleaseNoteSection: Equatable, Sendable {
+    public let title: String?
+    public let items: [String]
+
+    public init(title: String?, items: [String]) {
+        self.title = title
+        self.items = items
+    }
+}
+
+public enum ReleaseNotesParser {
+    public static func parse(_ markdown: String) -> [ReleaseNoteSection] {
+        let normalized = markdown
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+
+        var sections: [ReleaseNoteSection] = []
+        var currentTitle: String?
+        var currentItems: [String] = []
+        var inCodeFence = false
+
+        func flushSection() {
+            if !currentItems.isEmpty {
+                sections.append(ReleaseNoteSection(title: currentTitle, items: currentItems))
+                currentItems = []
+            }
+        }
+
+        for rawLine in normalized.components(separatedBy: "\n") {
+            let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
+                inCodeFence.toggle()
+                continue
+            }
+            if trimmed.isEmpty {
+                continue
+            }
+            if inCodeFence {
+                currentItems.append(trimmed)
+                continue
+            }
+            if trimmed == "---" || trimmed == "***" {
+                continue
+            }
+            if let heading = parseHeading(trimmed) {
+                flushSection()
+                currentTitle = cleanInlineMarkdown(heading)
+                continue
+            }
+            if let bullet = parseBullet(trimmed) {
+                let cleaned = cleanInlineMarkdown(bullet)
+                if !cleaned.isEmpty {
+                    currentItems.append(cleaned)
+                }
+                continue
+            }
+
+            let isContinuation = (rawLine.hasPrefix("  ") || rawLine.hasPrefix("\t")) && !currentItems.isEmpty
+            let paragraph = stripBlockquotePrefix(trimmed)
+            let cleaned = cleanInlineMarkdown(paragraph)
+            guard !cleaned.isEmpty else { continue }
+            if isContinuation {
+                currentItems[currentItems.count - 1] += " " + cleaned
+            } else {
+                currentItems.append(cleaned)
+            }
+        }
+
+        flushSection()
+        return sections
+    }
+
+    private static func parseHeading(_ line: String) -> String? {
+        guard line.first == "#" else { return nil }
+        let hashes = line.prefix { $0 == "#" }
+        guard hashes.count <= 6 else { return nil }
+        let rest = line.dropFirst(hashes.count)
+        guard rest.first == " " || rest.first == "\t" else { return nil }
+        let title = rest.trimmingCharacters(in: .whitespaces)
+        return title.isEmpty ? nil : title
+    }
+
+    private static func parseBullet(_ line: String) -> String? {
+        for prefix in ["- ", "* ", "• ", "+ "] {
+            if line.hasPrefix(prefix) {
+                return String(line.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces)
+            }
+        }
+        let digits = line.prefix { $0.isNumber }
+        if !digits.isEmpty {
+            let afterDigits = line.dropFirst(digits.count)
+            if afterDigits.hasPrefix(". ") {
+                return String(afterDigits.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+            }
+        }
+        return nil
+    }
+
+    private static func stripBlockquotePrefix(_ line: String) -> String {
+        var result = line
+        while result.hasPrefix(">") {
+            result = String(result.dropFirst()).trimmingCharacters(in: .whitespaces)
+        }
+        return result
+    }
+
+    static func cleanInlineMarkdown(_ text: String) -> String {
+        var output = replaceMarkdownLinks(in: text)
+        output = output.replacingOccurrences(of: "**", with: "")
+        output = output.replacingOccurrences(of: "__", with: "")
+        output = output.replacingOccurrences(of: "`", with: "")
+        return output.trimmingCharacters(in: .whitespaces)
+    }
+
+    private static let markdownLinkRegex = try? NSRegularExpression(pattern: #"\[([^\]]+)\]\(([^)]+)\)"#)
+
+    private static func replaceMarkdownLinks(in text: String) -> String {
+        guard let regex = markdownLinkRegex else {
+            return text
+        }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.stringByReplacingMatches(in: text, range: range, withTemplate: "$1")
     }
 }
 

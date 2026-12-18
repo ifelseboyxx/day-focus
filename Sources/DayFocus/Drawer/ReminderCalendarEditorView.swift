@@ -20,7 +20,6 @@ struct ReminderCalendarEditorView: View {
     @State private var displayedMonth: Int
     @State private var timeText: String
     @State private var isInputInvalid: Bool = false
-    @State private var hoveredDayKey: String? = nil
 
     init(
         activeDateKey: String,
@@ -206,7 +205,6 @@ struct ReminderCalendarEditorView: View {
         let isPast = dateKey < activeDateKey
         let isSelected = dateKey == selectedDateKey
         let isToday = dateKey == activeDateKey
-        let isHovered = hoveredDayKey == dateKey && !isPast && !isSelected
 
         let foreground: Color = if isPast {
             palette.pastDayText
@@ -218,45 +216,45 @@ struct ReminderCalendarEditorView: View {
             palette.textBody
         }
 
-        let fillColor: Color = if isSelected {
-            palette.accentSolid
-        } else if isToday {
-            palette.surfaceQuickButton
-        } else if isHovered {
-            palette.surfacePill
-        } else {
-            Color.clear
-        }
-
         let borderColor: Color = (isToday && !isSelected)
             ? palette.accent.opacity(0.55)
             : Color.clear
 
-        return Button {
-            selectDateKey(dateKey, jumpMonth: false)
-        } label: {
-            Text("\(day)")
-                .font(.system(size: DrawerTheme.Typography.captionSize, weight: (isSelected || isToday) ? .semibold : .regular))
-                .monospacedDigit()
-                .foregroundStyle(foreground)
-                .frame(maxWidth: .infinity)
-                .frame(height: Space.xl)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                        .fill(fillColor)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                                .strokeBorder(borderColor, lineWidth: 0.7)
-                        )
-                )
+        return HoverScope { rawHovered in
+            let isHovered = rawHovered && !isPast && !isSelected
+            let fillColor: Color = if isSelected {
+                palette.accentSolid
+            } else if isToday {
+                palette.surfaceQuickButton
+            } else if isHovered {
+                palette.surfacePill
+            } else {
+                Color.clear
+            }
+
+            Button {
+                selectDateKey(dateKey, jumpMonth: false)
+            } label: {
+                Text("\(day)")
+                    .font(.system(size: DrawerTheme.Typography.captionSize, weight: (isSelected || isToday) ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(foreground)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: Space.xl)
+                    .background(
+                        RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
+                            .fill(fillColor)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
+                                    .strokeBorder(borderColor, lineWidth: 0.7)
+                            )
+                    )
+            }
+            .buttonStyle(.plain)
+            .disabled(isPast)
+            .accessibilityLabel(dateKey)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
-        .buttonStyle(.plain)
-        .disabled(isPast)
-        .onHover { hovering in
-            hoveredDayKey = hovering ? dateKey : (hoveredDayKey == dateKey ? nil : hoveredDayKey)
-        }
-        .accessibilityLabel(dateKey)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var bottomTimeBar: some View {

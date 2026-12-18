@@ -77,13 +77,13 @@ struct SettingsView: View {
     let onQuit: () -> Void
     let onMeasuredHeightChange: (CGFloat) -> Void
 
-    @State var launchAtLogin: Bool = LaunchAtLogin.isEnabled
+    @State var launchAtLogin: Bool
+    @State var launchAtLoginRequiresApproval: Bool
     @State var newRoutineText: String = ""
     @State var editingRoutineID: UUID? = nil
     @State var editingRoutineText: String = ""
     @State var editingReminderRoutineID: UUID? = nil
     @State var routineReminderDraft: Date = Date()
-    @State var hoveredRoutineID: UUID? = nil
     @State var routineApplyFeedback: String? = nil
     @State var pendingRoutineReminder: ReminderTime? = nil
     @State var routineMentionIndex: Int = 0
@@ -106,6 +106,9 @@ struct SettingsView: View {
         onQuit: @escaping () -> Void,
         onMeasuredHeightChange: @escaping (CGFloat) -> Void = { _ in }
     ) {
+        let initialLoginStatus = LaunchAtLogin.status
+        self._launchAtLogin = State(initialValue: initialLoginStatus == .enabled)
+        self._launchAtLoginRequiresApproval = State(initialValue: initialLoginStatus == .requiresApproval)
         self._store = Bindable(wrappedValue: store)
         self._windowState = Bindable(wrappedValue: windowState)
         self.updates = updates
@@ -126,7 +129,7 @@ struct SettingsView: View {
     }
 
     var appVersionShort: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.1"
         return "v\(version)"
     }
 
@@ -145,7 +148,6 @@ struct SettingsView: View {
                 shortcutsTabView
             }
         }
-        .id(windowState.selectedTab)
         .fixedSize(horizontal: false, vertical: true)
         .background {
             GeometryReader { proxy in
@@ -159,12 +161,12 @@ struct SettingsView: View {
             }
         }
         .frame(width: DrawerTheme.Metrics.settingsWidth, alignment: .topLeading)
+        .frame(maxHeight: .infinity, alignment: .top)
         .tint(DrawerTheme.settingsTint(for: store.settings.theme, colorScheme: colorScheme))
         .environment(\.drawerPalette, settingsPalette)
         .noInitialFocus()
         .onChange(of: windowState.selectedTab) { _, tab in
             if tab == .routine {
-                store.reloadRoutinesFromDisk()
                 routineApplyFeedback = nil
             }
         }
@@ -172,11 +174,17 @@ struct SettingsView: View {
             if windowState.selectedTab == .routine {
                 store.reloadRoutinesFromDisk()
             }
-            launchAtLogin = LaunchAtLogin.isEnabled
+            refreshLaunchAtLoginStatus()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            launchAtLogin = LaunchAtLogin.isEnabled
+            refreshLaunchAtLoginStatus()
         }
+    }
+
+    func refreshLaunchAtLoginStatus() {
+        let status = LaunchAtLogin.status
+        launchAtLogin = status == .enabled
+        launchAtLoginRequiresApproval = status == .requiresApproval
     }
 
     func abbreviateHome(_ path: String) -> String {

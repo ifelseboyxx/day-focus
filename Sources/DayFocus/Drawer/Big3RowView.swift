@@ -3,7 +3,6 @@ import DayFocusCore
 
 extension InboxDrawerView {
     func big3ItemRow(item: Big3Item, index: Int) -> some View {
-        let isHovered = hoveringBig3ID == item.id
         let isBeingDragged = draggingBig3ID == item.id
         let isConfirmingDelete = pendingDelete == .big3(item.id)
         let isEditingReminder = editingReminder == .big3(item.id)
@@ -12,53 +11,52 @@ extension InboxDrawerView {
         let totalCount = store.document.big3Items.count
 
         return VStack(spacing: Space.xs) {
-            HStack(spacing: Space.sm) {
-                Text("0\(index + 1)")
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(isDue ? palette.alertRed.opacity(0.90) : palette.accent.opacity(palette.isLight ? 0.72 : 0.56))
-                    .frame(width: Space.lg, height: Space.xxl)
+            HoverScope { isHovered in
+                HStack(spacing: Space.sm) {
+                    Text("0\(index + 1)")
+                        .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(isDue ? palette.alertRed.opacity(0.90) : palette.accent.opacity(palette.isLight ? 0.72 : 0.56))
+                        .frame(width: Space.lg, height: Space.xxl)
 
-                CompletionCheckboxView(
-                    isDone: item.isDone,
-                    isFocused: item.isFocused && !item.isDone,
-                    isDue: isDue,
-                    size: Space.lg,
-                    accessibilityLabel: t.a11yBig3Check(item.text, isDone: item.isDone)
-                ) {
-                    withAnimation(motion(DrawerTheme.Motion.snappySpring)) {
-                        if isEditingReminder { closeReminderEditor() }
-                        let completed = store.toggleBig3(id: item.id)
-                        if completed { performCompletionFeedback() }
+                    CompletionCheckboxView(
+                        isDone: item.isDone,
+                        isFocused: item.isFocused && !item.isDone,
+                        isDue: isDue,
+                        size: Space.lg,
+                        accessibilityLabel: t.a11yBig3Check(item.text, isDone: item.isDone)
+                    ) {
+                        withAnimation(motion(DrawerTheme.Motion.snappySpring)) {
+                            if isEditingReminder { closeReminderEditor() }
+                            let completed = store.toggleBig3(id: item.id)
+                            if completed { performCompletionFeedback() }
+                        }
+                    }
+
+                    big3ItemTitle(item: item, isDue: isDue)
+
+                    if editingBig3ID != item.id {
+                        big3TrailingAccessory(
+                            item: item,
+                            isHovered: isHovered,
+                            isConfirmingDelete: isConfirmingDelete,
+                            isEditingReminder: isEditingReminder,
+                            isDue: isDue,
+                            isReminderDismissed: isReminderDismissed
+                        )
                     }
                 }
-
-                big3ItemTitle(item: item, isDue: isDue)
-
-                if editingBig3ID != item.id {
-                    big3TrailingAccessory(
+                .padding(.horizontal, Space.md)
+                .padding(.vertical, Space.sm)
+                .background(
+                    big3RowBackground(
                         item: item,
-                        isHovered: isHovered,
+                        isBeingDragged: isBeingDragged,
                         isConfirmingDelete: isConfirmingDelete,
-                        isEditingReminder: isEditingReminder,
                         isDue: isDue,
-                        isReminderDismissed: isReminderDismissed
+                        isHovered: isHovered
                     )
-                }
-            }
-            .padding(.horizontal, Space.md)
-            .padding(.vertical, Space.sm)
-            .background(
-                big3RowBackground(
-                    item: item,
-                    isBeingDragged: isBeingDragged,
-                    isConfirmingDelete: isConfirmingDelete,
-                    isDue: isDue,
-                    isHovered: isHovered
                 )
-            )
-            .onHover { hovering in
-                hoveringBig3ID = hovering ? item.id : (hoveringBig3ID == item.id ? nil : hoveringBig3ID)
             }
             .contextMenu {
                 if editingBig3ID != item.id {

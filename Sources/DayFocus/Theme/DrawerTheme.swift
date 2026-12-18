@@ -234,6 +234,7 @@ enum DrawerTheme {
     enum Typography {
         static let sectionLabelSize: CGFloat = 10
         static let sectionTracking: CGFloat = 1.1
+        static let modalTitleSize: CGFloat = 15
         static let bodySize: CGFloat = 13
         static let compactBodySize: CGFloat = 12.5
         static let captionSize: CGFloat = 11.5

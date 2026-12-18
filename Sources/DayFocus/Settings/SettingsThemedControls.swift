@@ -224,7 +224,7 @@ struct ThemedPopupPicker<Option: Hashable & Identifiable>: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovered = false
-    @State private var anchorView: NSView? = nil
+    @State private var anchorBox = PopupAnchorBox()
 
     var body: some View {
         let fill: Color = colorScheme == .dark
@@ -264,7 +264,7 @@ struct ThemedPopupPicker<Option: Hashable & Identifiable>: View {
                             .strokeBorder(border, lineWidth: 0.75)
                     )
             )
-            .background(PopupAnchorReader(anchorView: $anchorView))
+            .background(PopupAnchorReader(anchorBox: anchorBox))
             .contentShape(RoundedRectangle(cornerRadius: Radius.xs, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -276,7 +276,7 @@ struct ThemedPopupPicker<Option: Hashable & Identifiable>: View {
     }
 
     private func showNativeMenu() {
-        guard let anchorView else { return }
+        guard let anchorView = anchorBox.view else { return }
         let menu = NSMenu()
         menu.minimumWidth = anchorView.bounds.width
         let handler = PopupMenuHandler { index in
@@ -318,22 +318,21 @@ private final class PopupMenuHandler: NSObject {
     }
 }
 
+@MainActor
+private final class PopupAnchorBox {
+    weak var view: NSView?
+}
+
 private struct PopupAnchorReader: NSViewRepresentable {
-    @Binding var anchorView: NSView?
+    let anchorBox: PopupAnchorBox
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async {
-            anchorView = view
-        }
+        anchorBox.view = view
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        if anchorView !== nsView {
-            DispatchQueue.main.async {
-                anchorView = nsView
-            }
-        }
+        anchorBox.view = nsView
     }
 }

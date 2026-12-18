@@ -59,4 +59,54 @@ struct UpdateCheckerTests {
         #expect(release.localizedNotes(for: .en) == "English notes")
         #expect(throws: UpdateChecker.CheckError.malformed) { try UpdateChecker.parseRelease(Data("{}".utf8)) }
     }
+
+    @Test("Parses bilingual markdown release notes into clean localized sections")
+    func parsesStructuredLocalizedReleaseNotes() {
+        let body = """
+        ### 新增
+
+        - 新增 **5 套自适应主题**与外观切换。
+        - 支持日历提醒选择，详见 [文档](https://example.com/docs)。
+
+        ### 首次安装说明
+        > 如系统提示无法验证，可在终端执行 `xattr -cr /Applications/DayFocus.app`。
+
+        ---
+
+        ### Added
+
+        - Add **5 adaptive themes** and appearance switcher.
+          Includes Light, Dark, and System modes.
+
+        ### Fixed
+        - Fix `AboutPanel` theme sync.
+        """
+        let release = AppRelease(
+            version: "1.1.1",
+            pageURL: URL(string: "https://example.com/releases/v1.1.1")!,
+            dmgURL: nil,
+            notes: body
+        )
+
+        let zhSections = release.localizedSections(for: .zhHans)
+        #expect(zhSections.count == 2)
+        #expect(zhSections[0].title == "新增")
+        #expect(zhSections[0].items == [
+            "新增 5 套自适应主题与外观切换。",
+            "支持日历提醒选择，详见 文档。"
+        ])
+        #expect(zhSections[1].title == "首次安装说明")
+        #expect(zhSections[1].items == [
+            "如系统提示无法验证，可在终端执行 xattr -cr /Applications/DayFocus.app。"
+        ])
+
+        let enSections = release.localizedSections(for: .en)
+        #expect(enSections.count == 2)
+        #expect(enSections[0].title == "Added")
+        #expect(enSections[0].items == [
+            "Add 5 adaptive themes and appearance switcher. Includes Light, Dark, and System modes."
+        ])
+        #expect(enSections[1].title == "Fixed")
+        #expect(enSections[1].items == ["Fix AboutPanel theme sync."])
+    }
 }

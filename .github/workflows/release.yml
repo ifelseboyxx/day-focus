@@ -165,6 +165,31 @@ jobs:
                       break
                   body_lines.append(l)
           notes = "\n".join(body_lines).strip() or f"Release {tag}"
+          zh_gatekeeper = (
+              "### 首次安装说明\n\n"
+              "- 本应用以免费开源方式分发，暂未接入付费 Apple Developer Program 公证。"
+              "拖入「应用程序」后首次打开若提示无法验证，请在「系统设置 -> 隐私与安全性」点击「仍要打开」，"
+              "或在终端执行 `xattr -cr /Applications/DayFocus.app`。"
+          )
+          en_gatekeeper = (
+              "### First-Launch Note\n\n"
+              "- DayFocus is distributed as a free open-source build without paid Apple Developer Program notarization. "
+              "If macOS blocks the first launch after dragging to Applications, click **Open Anyway** in "
+              "**System Settings -> Privacy & Security**, or run `xattr -cr /Applications/DayFocus.app`."
+          )
+          marker = "xattr -cr /Applications/DayFocus.app"
+          split_lines = notes.splitlines()
+          sep_idx = next((i for i, l in enumerate(split_lines) if l.strip() == "---"), None)
+          if sep_idx is not None:
+              zh_part = "\n".join(split_lines[:sep_idx]).strip()
+              en_part = "\n".join(split_lines[sep_idx + 1:]).strip()
+              if zh_part and marker not in zh_part:
+                  zh_part = f"{zh_part}\n\n{zh_gatekeeper}"
+              if en_part and marker not in en_part:
+                  en_part = f"{en_part}\n\n{en_gatekeeper}"
+              notes = f"{zh_part}\n\n---\n\n{en_part}" if (zh_part and en_part) else (zh_part or en_part)
+          elif marker not in notes:
+              notes = f"{notes}\n\n{en_gatekeeper}"
           pathlib.Path(os.environ["NOTES_PATH"]).write_text(notes + "\n", encoding="utf-8")
 
           def semver_key(t: str):

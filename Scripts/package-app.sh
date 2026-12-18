@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="DayFocus"
 EXEC_NAME="DayFocus"
 BUNDLE_ID="com.ifelseboyxx.dayfocus"
-VERSION="${DAY_FOCUS_VERSION:-1.1.0}"
+VERSION="${DAY_FOCUS_VERSION:-1.1.1}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 ICON_DIR="$ROOT_DIR/Icon/AppIcon.icon"
@@ -121,7 +121,9 @@ if [[ "${1:-}" == "--install" ]]; then
   rm -rf "/Applications/${APP_NAME}.app"
   cp -R "$APP_DIR" "/Applications/${APP_NAME}.app"
   touch "/Applications/${APP_NAME}.app"
-  echo "==> Installed: /Applications/${APP_NAME}.app"
+  rm -rf "$APP_DIR"
+  echo "==> Installed: /Applications/${APP_NAME}.app (cleaned $APP_DIR)"
+  exit 0
 fi
 
 echo "==> Done: $APP_DIR"

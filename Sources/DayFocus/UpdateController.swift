@@ -24,16 +24,19 @@ final class UpdateController {
 
     let currentVersion: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
 
-    @ObservationIgnored private let l10n: () -> L10n
+    @ObservationIgnored private let store: DumpStore
+    @ObservationIgnored private var updateWindowController: UpdateWindowController?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private let defaults = UserDefaults.standard
     private static let lastCheckKey = "update.lastCheckAt"
     private static let announcedVersionKey = "update.announcedVersion"
     private static let autoCheckInterval: TimeInterval = 24 * 60 * 60
 
-    init(l10n: @escaping () -> L10n) {
-        self.l10n = l10n
+    init(store: DumpStore) {
+        self.store = store
     }
+
+    private var l10n: L10n { store.l10n }
 
     /// Starts background checks: shortly after launch, then re-evaluated every few hours.
     func startAutomaticChecks() {
@@ -93,33 +96,48 @@ final class UpdateController {
         }
     }
 
-    // MARK: - Alerts
+    // MARK: - Windows & Alerts
 
-    func presentAvailable(_ release: AppRelease) {
-        let t = l10n()
-        let alert = NSAlert()
-        alert.messageText = t.updateAvailableTitle(release.version)
-        alert.informativeText = t.updateAvailableBody(
-            current: currentVersion,
-            notes: Self.trimmedNotes(release.localizedNotes(for: t.lang))
-        )
-        alert.alertStyle = .informational
-        alert.addButton(withTitle: t.updateDownloadButton)
-        alert.addButton(withTitle: t.updateViewReleaseButton)
-        alert.addButton(withTitle: t.updateLaterButton)
-        NSApp.activate(ignoringOtherApps: true)
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
+    @discardableResult
+    func presentAvailable(_ release: AppRelease) -> NSWindow? {
+        let onDownload: () -> Void = {
             NSWorkspace.shared.open(release.dmgURL ?? release.pageURL)
-        case .alertSecondButtonReturn:
-            NSWorkspace.shared.open(release.pageURL)
-        default:
-            break
         }
+        let onViewRelease: () -> Void = {
+            NSWorkspace.shared.open(release.pageURL)
+        }
+
+        if let controller = updateWindowController {
+            return controller.show(
+                release: release,
+                currentVersion: currentVersion,
+                onDownload: onDownload,
+                onViewRelease: onViewRelease
+            )
+        }
+
+        let controller = UpdateWindowController(
+            store: store,
+            release: release,
+            currentVersion: currentVersion,
+            onDownload: onDownload,
+            onViewRelease: onViewRelease
+        )
+        updateWindowController = controller
+        return controller.show(
+            release: release,
+            currentVersion: currentVersion,
+            onDownload: onDownload,
+            onViewRelease: onViewRelease
+        )
+    }
+
+    func refreshLocalizedTitle() {
+        updateWindowController?.refreshLocalizedTitle()
     }
 
     private func presentUpToDate() {
-        let t = l10n()
+        let t = l10n
         let alert = NSAlert()
         alert.messageText = t.updateUpToDateTitle
         alert.informativeText = t.updateUpToDateBody(currentVersion)
@@ -129,7 +147,7 @@ final class UpdateController {
     }
 
     private func presentFailed() {
-        let t = l10n()
+        let t = l10n
         let alert = NSAlert()
         alert.messageText = t.updateFailedTitle
         alert.informativeText = t.updateFailedBody
@@ -137,15 +155,5 @@ final class UpdateController {
         alert.addButton(withTitle: t.okButton)
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
-    }
-
-    /// Keeps the alert compact: markdown markers stripped, long notes cut.
-    private static func trimmedNotes(_ notes: String) -> String {
-        let plain = notes
-            .replacingOccurrences(of: "**", with: "")
-            .replacingOccurrences(of: "`", with: "")
-        let limit = 600
-        guard plain.count > limit else { return plain }
-        return String(plain.prefix(limit)).trimmingCharacters(in: .whitespacesAndNewlines) + "…"
     }
 }

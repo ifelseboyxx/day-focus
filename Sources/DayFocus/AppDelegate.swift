@@ -4,6 +4,8 @@ import DayFocusCore
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let reopenNotificationName = Notification.Name("com.ifelseboyxx.dayfocus.reopen")
+
     private var store: DumpStore!
     private var panelController: DrawerPanelController!
     private var hotKeyManager: GlobalHotKeyManager!
@@ -14,10 +16,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let themeWindowSync = ThemeWindowSync()
     private var dayChangeObserver: Any?
     private var wakeObserver: Any?
+    private var reopenObserver: Any?
     private var reminderTimer: Timer?
     private var lastIconHasDueReminder: Bool?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let isAutomatedRun = ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil
+            || CommandLine.arguments.contains("--selftest")
+        if !isAutomatedRun && terminateIfAnotherInstanceIsRunning() {
+            return
+        }
+
         NSApp.setActivationPolicy(.accessory)
         setupMainMenu()
 
@@ -37,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupStatusItem()
         store.onBig3DidChange = { [weak self] in
             self?.updateStatusItemIcon()
-            self?.panelController.refreshVisibilityAndPosition(animated: false)
+            self?.panelController.refreshVisibilityAndPosition()
         }
         store.onReminderTriggered = { [weak self] reminder in
             self?.panelController.triggerReminderPopOut(for: reminder)
@@ -48,11 +57,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         updateStatusItemIcon()
         installDayRolloverObservers()
+        if !isAutomatedRun {
+            installReopenObserver()
+        }
         startReminderTicker()
 
-        updateController = UpdateController { [weak self] in
-            self?.store.l10n ?? L10n(resolved: .en)
-        }
+        updateController = UpdateController(store: store)
 
         if ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil {
             Snapshot.runIfRequested(
@@ -63,6 +73,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 },
                 openAbout: { [weak self] in
                     self?.openAboutPanel()
+                },
+                openUpdate: { [weak self] release in
+                    self?.updateController.presentAvailable(release)
                 },
                 syncTheme: { [weak self] in
                     self?.applyTheme()
@@ -81,6 +94,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 openAbout: { [weak self] in
                     self?.openAboutPanel()
                 },
+                openUpdate: { [weak self] release in
+                    self?.updateController.presentAvailable(release)
+                },
                 syncTheme: { [weak self] in
                     self?.applyTheme()
                 }
@@ -98,8 +114,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        reminderTimer?.invalidate()
+        reminderTimer = nil
+        if let observer = dayChangeObserver {
+            NotificationCenter.default.removeObserver(observer)
+            dayChangeObserver = nil
+        }
+        if let observer = wakeObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            wakeObserver = nil
+        }
+        if let observer = reopenObserver {
+            DistributedNotificationCenter.default().removeObserver(observer)
+            reopenObserver = nil
+        }
         if let code = AppSelfCheck.pendingExitCode, code != 0 {
             Foundation.exit(code)
+        }
+    }
+
+    private func terminateIfAnotherInstanceIsRunning() -> Bool {
+        let currentPID = ProcessInfo.processInfo.processIdentifier
+        let others = NSRunningApplication
+            .runningApplications(withBundleIdentifier: AppMetadata.bundleIdentifier)
+            .filter { $0.processIdentifier != currentPID && !$0.isTerminated }
+        guard let existing = others.first else { return false }
+        DistributedNotificationCenter.default().postNotificationName(
+            Self.reopenNotificationName,
+            object: nil,
+            userInfo: nil,
+            deliverImmediately: true
+        )
+        existing.activate()
+        NSApp.terminate(nil)
+        return true
+    }
+
+    private func installReopenObserver() {
+        reopenObserver = DistributedNotificationCenter.default().addObserver(
+            forName: Self.reopenNotificationName,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.panelController.expand(source: .menuBar)
+            }
         }
     }
 
@@ -343,11 +402,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self.settingsWindowState.hotKeyConflict = !self.hotKeyManager.register(preset: preset)
             },
             onTriggerModeChanged: { [weak self] in
-                self?.panelController.refreshVisibilityAndPosition(animated: false)
+                self?.panelController.refreshVisibilityAndPosition()
             },
             onLanguageChanged: { [weak self] in
                 guard let self else { return }
                 self.settingsWindowController?.refreshLocalizedTitles()
+                self.updateController.refreshLocalizedTitle()
                 self.updateStatusItemIcon()
             },
             onAppearanceChanged: { [weak self] in
@@ -388,7 +448,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 self?.store.checkMidnightRollover()
                 self?.store.evaluateReminders(emitTrigger: true)
-                self?.panelController.refreshVisibilityAndPosition(animated: false)
+                self?.panelController.refreshVisibilityAndPosition()
                 self?.scheduleNextReminderTick()
             }
         }

@@ -3,7 +3,7 @@ import DayFocusCore
 
 @MainActor
 extension DrawerPanelController {
-    func refreshVisibilityAndPosition(animated: Bool = false) {
+    func refreshVisibilityAndPosition() {
         if let screen = TopBezelGeometry.targetScreen() ?? NSScreen.main ?? NSScreen.screens.first {
             applyScreenMetrics(screen)
         }
@@ -14,9 +14,11 @@ extension DrawerPanelController {
                 canvasHeight: expandedCanvasHeight,
                 earWidth: earWidth
             )
-            uiState.collapsedHorizontalOffset = 0
+            if uiState.collapsedHorizontalOffset != 0 {
+                uiState.collapsedHorizontalOffset = 0
+            }
             panel.pinnedTargetFrame = expandedFrame
-            panel.setFrame(expandedFrame, display: true, animate: animated)
+            panel.setFrame(expandedFrame, display: true, animate: false)
             panel.orderFrontRegardless()
         } else if uiState.isReminderPopped {
             guard let metrics = currentMetrics else { return }
@@ -26,9 +28,11 @@ extension DrawerPanelController {
                 extraWidth: DrawerTheme.Metrics.reminderPopExtraWidth,
                 extraHeight: DrawerTheme.Metrics.reminderPopExtraHeight
             )
-            uiState.collapsedHorizontalOffset = 0
+            if uiState.collapsedHorizontalOffset != 0 {
+                uiState.collapsedHorizontalOffset = 0
+            }
             panel.pinnedTargetFrame = popCanvas
-            panel.setFrame(popCanvas, display: true, animate: animated)
+            panel.setFrame(popCanvas, display: true, animate: false)
             panel.orderFrontRegardless()
         } else {
             settleCollapsedFrame()
@@ -70,23 +74,38 @@ extension DrawerPanelController {
         return CollapsedSideWidths()
     }
 
+    private func applyCollapsedMetrics(_ metrics: DisplayBezelMetrics, widths: CollapsedSideWidths) {
+        let ears = metrics.collapsedEars(widths: widths)
+        let leading = CGFloat(ears.leading)
+        let trailing = CGFloat(ears.trailing)
+        let width = metrics.compactWidth(widths: widths)
+        let cameraHeight = metrics.baseCompactHeight
+        let bayHeight = metrics.underNotchBayHeight(widths: widths)
+        let height = metrics.compactHeight(widths: widths)
+        let cameraWidth = metrics.hasCameraHousing ? metrics.cameraHousingSize.width : 0
+
+        if uiState.compactLeadingEar != leading { uiState.compactLeadingEar = leading }
+        if uiState.compactTrailingEar != trailing { uiState.compactTrailingEar = trailing }
+        if uiState.compactWidth != width { uiState.compactWidth = width }
+        if uiState.cameraHousingHeight != cameraHeight { uiState.cameraHousingHeight = cameraHeight }
+        if uiState.underNotchBayHeight != bayHeight { uiState.underNotchBayHeight = bayHeight }
+        if uiState.compactHeight != height { uiState.compactHeight = height }
+        if uiState.hasCameraHousing != metrics.hasCameraHousing { uiState.hasCameraHousing = metrics.hasCameraHousing }
+        if uiState.cameraHousingWidth != cameraWidth { uiState.cameraHousingWidth = cameraWidth }
+    }
+
     func applyScreenMetrics(_ screen: NSScreen) {
         currentScreen = screen
         let metrics = screen.bezelMetrics
         currentMetrics = metrics
-        let widths = currentCollapsedSideWidths(for: metrics)
-        let ears = metrics.collapsedEars(widths: widths)
-        uiState.compactLeadingEar = CGFloat(ears.leading)
-        uiState.compactTrailingEar = CGFloat(ears.trailing)
-        uiState.compactWidth = metrics.compactWidth(widths: widths)
-        uiState.cameraHousingHeight = metrics.baseCompactHeight
-        uiState.underNotchBayHeight = metrics.underNotchBayHeight(widths: widths)
-        uiState.compactHeight = metrics.compactHeight(widths: widths)
-        uiState.hasCameraHousing = metrics.hasCameraHousing
-        uiState.cameraHousingWidth = metrics.hasCameraHousing ? metrics.cameraHousingSize.width : 0
+        applyCollapsedMetrics(metrics, widths: currentCollapsedSideWidths(for: metrics))
     }
 
-    func settleCollapsedFrame() {
+    func settleCollapsedFrame(forScreen screen: NSScreen? = nil) {
+        if let screen {
+            currentScreen = screen
+            currentMetrics = screen.bezelMetrics
+        }
         if store.settings.triggerMode == .menuBarAndShortcut && store.primaryActiveReminder == nil {
             panel.orderOut(nil)
             syncMouseMoveMonitorState()
@@ -95,19 +114,16 @@ extension DrawerPanelController {
 
         guard let metrics = currentMetrics else { return }
         let widths = currentCollapsedSideWidths(for: metrics)
-        let ears = metrics.collapsedEars(widths: widths)
-        uiState.compactLeadingEar = CGFloat(ears.leading)
-        uiState.compactTrailingEar = CGFloat(ears.trailing)
-        uiState.compactWidth = metrics.compactWidth(widths: widths)
-        uiState.cameraHousingHeight = metrics.baseCompactHeight
-        uiState.underNotchBayHeight = metrics.underNotchBayHeight(widths: widths)
-        uiState.compactHeight = metrics.compactHeight(widths: widths)
-        uiState.collapsedHorizontalOffset = 0
+        applyCollapsedMetrics(metrics, widths: widths)
+        if uiState.collapsedHorizontalOffset != 0 {
+            uiState.collapsedHorizontalOffset = 0
+        }
         let frame = metrics.compactFrame(widths: widths)
         panel.pinnedTargetFrame = frame
-        panel.setFrame(frame, display: true)
+        panel.setFrame(frame, display: true, animate: false)
         panel.allowsKeyActivation = false
         panel.ignoresMouseEvents = false
+        panel.acceptsMouseMovedEvents = false
         panel.orderFrontRegardless()
         syncMouseMoveMonitorState()
     }
@@ -191,7 +207,7 @@ extension DrawerPanelController {
             queue: .main
         ) { [weak self] _ in
             Task { @MainActor in
-                self?.refreshVisibilityAndPosition(animated: false)
+                self?.refreshVisibilityAndPosition()
             }
         }
     }
@@ -242,13 +258,11 @@ extension DrawerPanelController {
 
         let matchedZone = cachedScreenHoverZones.first { $0.triggerRect.contains(pointer) }
         if let matchedZone, currentScreen != matchedZone.screen {
-            applyScreenMetrics(matchedZone.screen)
-            settleCollapsedFrame()
+            settleCollapsedFrame(forScreen: matchedZone.screen)
         } else if matchedZone == nil,
                   let hoveredScreen = cachedScreenHoverZones.first(where: { $0.screen.frame.contains(pointer) })?.screen,
                   currentScreen != hoveredScreen {
-            applyScreenMetrics(hoveredScreen)
-            settleCollapsedFrame()
+            settleCollapsedFrame(forScreen: hoveredScreen)
         }
 
         let inTriggerZone = matchedZone != nil

@@ -11,6 +11,7 @@ enum Snapshot {
         panelController: DrawerPanelController,
         openSettings: @escaping @MainActor (SettingsTab) -> NSWindow?,
         openAbout: @escaping @MainActor () -> NSWindow?,
+        openUpdate: @escaping @MainActor (AppRelease) -> NSWindow? = { _ in nil },
         syncTheme: @escaping @MainActor () -> Void = {}
     ) {
         let env = ProcessInfo.processInfo.environment
@@ -188,6 +189,56 @@ enum Snapshot {
                     capture(to: "\(dir)/about-\(mode).png", window: win)
                     win?.close()
                 }
+            }
+
+            if pages == nil || pages?.contains("update") == true {
+                let sampleRelease = AppRelease(
+                    version: "1.1.1",
+                    pageURL: AppMetadata.releasesURL,
+                    dmgURL: nil,
+                    notes: """
+                    ### 新增
+                    - 升级软件更新提示为原生可滚动窗口，完整排版分类与条目并同步当前主题配色。
+                    - 新增多实例启动保护，避免系统重复拉起多个 DayFocus 进程。
+
+                    ### 优化
+                    - 修复设置面板切换顶部标签时的同步缩放卡顿，切换过程不再阻塞点击。
+
+                    ### 首次安装说明
+                    - 若拖入「应用程序」后首次打开被系统拦截，请在「系统设置 -> 隐私与安全性」点击「仍要打开」，或执行 `xattr -cr /Applications/DayFocus.app`。
+
+                    ---
+
+                    ### Added
+                    - Upgrade software update prompts to a native scrollable window with structured release notes synced to your active theme.
+                    - Add single-instance launch protection so DayFocus activates the existing window instead of spawning duplicates.
+
+                    ### Changed
+                    - Replace blocking window resize animations in Settings so switching top toolbar tabs stays immediate and responsive.
+
+                    ### First-Launch Note
+                    - If macOS blocks the first launch after dragging to Applications, click **Open Anyway** in **System Settings -> Privacy & Security**, or run `xattr -cr /Applications/DayFocus.app`.
+                    """
+                )
+                let previousLang = store.settings.language
+                let updateChecks: [(AppLanguage, NSAppearance.Name, String)] = [
+                    (.zhHans, .aqua, "update-zh-light"),
+                    (.zhHans, .darkAqua, "update-zh-dark"),
+                    (.en, .aqua, "update-en-light")
+                ]
+                for (lang, appearanceName, filename) in updateChecks {
+                    GridProbes.shared.reset()
+                    store.settings.language = lang
+                    NSApp.appearance = NSAppearance(named: appearanceName)
+                    syncTheme()
+                    let win = openUpdate(sampleRelease)
+                    NSApp.activate(ignoringOtherApps: true)
+                    win?.makeKeyAndOrderFront(nil)
+                    try? await Task.sleep(for: .seconds(0.45))
+                    capture(to: "\(dir)/\(filename).png", window: win)
+                    win?.close()
+                }
+                store.settings.language = previousLang
             }
 
             NSApp.appearance = nil

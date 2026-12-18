@@ -8,6 +8,14 @@ Review and implementation standards for `day-focus`, complementing `./Scripts/ve
 - **Explicit callback hops**: C callbacks from Carbon (`GlobalHotKeyManager`) and `DispatchSourceFileSystemObject` (`DirectoryChangeWatcher`) must hop back to `@MainActor` explicitly via `Task { @MainActor in ... }` with weak captures on controller or store instances.
 - **Paired cleanup**: Cancel active `Task` handles (hover dwell, hover exit, collapse shrink, debounce reload, toast hide), invalidate `Timer` instances, unregister Carbon hotkeys, and stop `DirectoryChangeWatcher` file descriptors on teardown or reconfiguration.
 
+## AppKit & SwiftUI Responsiveness
+
+- **Never block the main thread with `NSWindow.setFrame(_:display:animate: true)`**: Use non-blocking `NSAnimationContext.runAnimationGroup` with `window.animator().setFrame(_:display:)` for animated resizes, or `animate: false` for instant repositions, so clicks remain interruptible.
+- **Avoid destructive `.id(...)` resets and async `@State` bridge writebacks**: Do not attach `.id(selectedTab)` around entire preference panes, and never mutate `@State`/`@Binding` via `DispatchQueue.main.async` inside `NSViewRepresentable` `makeNSView`/`updateNSView` when a non-observable weak reference box suffices.
+- **Keep hot paths off parent `body` and disk/IPC loops**: Isolate row hover state inside each row (`HoverScope`) instead of root container `@State`, cache `SMAppService.mainApp.status` outside SwiftUI `body`, avoid duplicate disk reloads on tab transitions, and hoist per-line `NSRegularExpression` / date parsing in codecs.
+- **Top-anchor resizing window content**: Pin height-changing SwiftUI pane content to `.topLeading` (`maxHeight: .infinity, alignment: .topLeading`) so form controls do not drift vertically while the bottom window edge resizes.
+- **Never rely on SwiftUI `.onHover` inside `.nonactivatingPanel`**: While `NSRunningApplication.current.isActive == false`, macOS drops SwiftUI `.onHover` inside non-activating panels. Always use `HoverScope` (backed by AppKit `NSTrackingArea` with `[.mouseEnteredAndExited, .activeAlways, .inVisibleRect]`, hit-test passthrough, and menu-end resync) across all drawer rows and inline controls, and toggle `panel.acceptsMouseMovedEvents` with drawer expansion.
+
 ## Layer Purity & Theme Separation
 
 - **Pure core**: `Sources/DayFocusCore/` owns parsing, rendering, storage coordination, vault detection, localization, and release checking without UI framework imports (`AppKit`, `SwiftUI`, `Carbon`, `ServiceManagement`).

@@ -6,17 +6,21 @@ extension SettingsView {
     var generalTabView: some View {
         SettingsPaneContainer {
             SettingsPaneRow(alignment: .firstTextBaseline, probeID: "generalStartup") {
-                Toggle(t.launchAtLoginLabel, isOn: $launchAtLogin)
-                    .toggleStyle(ThemedCheckboxToggleStyle())
-                    .onChange(of: launchAtLogin) { _, enabled in
-                        if !LaunchAtLogin.setEnabled(enabled) {
-                            launchAtLogin = LaunchAtLogin.isEnabled
+                Toggle(
+                    t.launchAtLoginLabel,
+                    isOn: Binding(
+                        get: { launchAtLogin },
+                        set: { enabled in
+                            _ = LaunchAtLogin.setEnabled(enabled)
+                            refreshLaunchAtLoginStatus()
                         }
-                    }
+                    )
+                )
+                    .toggleStyle(ThemedCheckboxToggleStyle())
 
-                if LaunchAtLogin.requiresApproval {
+                if launchAtLoginRequiresApproval {
                     HStack(spacing: Space.sm) {
-                        Text(LaunchAtLogin.statusDescription(t))
+                        Text(t.loginItemRequiresApproval)
                             .font(.system(size: DrawerTheme.Typography.settingsCaptionSize))
                             .foregroundStyle(.orange)
                         SettingsAccentLinkButton(t.loginItemOpenSettings, fontSize: DrawerTheme.Typography.settingsCaptionSize) {

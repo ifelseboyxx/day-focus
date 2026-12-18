@@ -54,6 +54,7 @@ enum AppSelfCheck {
         panelController: DrawerPanelController,
         openSettings: @escaping @MainActor (SettingsTab) -> NSWindow?,
         openAbout: @escaping @MainActor () -> NSWindow?,
+        openUpdate: @escaping @MainActor (AppRelease) -> NSWindow? = { _ in nil },
         syncTheme: @escaping @MainActor () -> Void
     ) {
         setvbuf(stdout, nil, _IOLBF, 0)
@@ -112,7 +113,12 @@ enum AppSelfCheck {
             let archiveOpened = panelController.uiState.showArchiveView
             sendKey(to: panel, keyCode: 53, chars: "\u{1B}", modifiers: [])
             let escapeClosedArchive = !panelController.uiState.showArchiveView && panelController.uiState.isExpanded
-            record("shortcut-archive-and-escape", archiveOpened && escapeClosedArchive)
+            let isComposing = (panel.firstResponder as? NSTextView)?.hasMarkedText() == true
+            record(
+                "shortcut-archive-and-escape",
+                archiveOpened && escapeClosedArchive,
+                detail: "opened=\(archiveOpened) closed=\(escapeClosedArchive) archive=\(panelController.uiState.showArchiveView) expanded=\(panelController.uiState.isExpanded) editing=\(panelController.uiState.isEditingInline) composing=\(isComposing)"
+            )
 
             let prevFilterToken = panelController.uiState.cycleInboxFilterTrigger.token
             sendKey(to: panel, keyCode: 124, chars: "", modifiers: [.command, .numericPad, .function])
@@ -145,19 +151,96 @@ enum AppSelfCheck {
             }
             record("capture-undo-markdown", capturedOK && undoOK && markdownOK)
 
+            try? await Task.sleep(for: .milliseconds(120))
+            let hoverViews = panel.contentView.map(collectHoverTrackingViews(in:)) ?? []
+            let activeAreaCount = hoverViews.filter { view in
+                view.hitTest(NSPoint(x: 4, y: 4)) == nil && view.trackingAreas.contains { area in
+                    area.options.contains(.mouseEnteredAndExited)
+                        && area.options.contains(.activeAlways)
+                        && area.options.contains(.inVisibleRect)
+                }
+            }.count
+            let trackingOptionsOK = !hoverViews.isEmpty && activeAreaCount == hoverViews.count
+            var hoverTransitionOK = false
+            if let sampleView = hoverViews.first,
+               let enterEvent = NSEvent.enterExitEvent(
+                   with: .mouseEntered,
+                   location: .zero,
+                   modifierFlags: [],
+                   timestamp: ProcessInfo.processInfo.systemUptime,
+                   windowNumber: panel.windowNumber,
+                   context: nil,
+                   eventNumber: 1,
+                   trackingNumber: 1,
+                   userData: nil
+               ),
+               let exitEvent = NSEvent.enterExitEvent(
+                   with: .mouseExited,
+                   location: .zero,
+                   modifierFlags: [],
+                   timestamp: ProcessInfo.processInfo.systemUptime,
+                   windowNumber: panel.windowNumber,
+                   context: nil,
+                   eventNumber: 2,
+                   trackingNumber: 1,
+                   userData: nil
+               ) {
+                sampleView.mouseEntered(with: enterEvent)
+                let entered = sampleView.isCurrentlyHovered
+                sampleView.mouseExited(with: exitEvent)
+                let exited = !sampleView.isCurrentlyHovered
+                hoverTransitionOK = entered && exited
+            }
+            record(
+                "drawer-hover-tracking",
+                panel.acceptsMouseMovedEvents && trackingOptionsOK && hoverTransitionOK,
+                detail: "moved=\(panel.acceptsMouseMovedEvents) count=\(hoverViews.count) active=\(activeAreaCount) transition=\(hoverTransitionOK)"
+            )
+
             var settingsWindow: NSWindow?
             var tabsOK = true
-            for tab in SettingsTab.allCases {
+            var maxSwitchMs = 0.0
+            for (idx, tab) in SettingsTab.allCases.enumerated() {
+                let started = ProcessInfo.processInfo.systemUptime
                 let win = openSettings(tab)
+                if idx > 0 {
+                    let elapsedMs = (ProcessInfo.processInfo.systemUptime - started) * 1000.0
+                    maxSwitchMs = max(maxSwitchMs, elapsedMs)
+                }
                 settingsWindow = win
-                try? await Task.sleep(for: .milliseconds(150))
+                try? await Task.sleep(for: .milliseconds(180))
                 let frame = win?.frame ?? .zero
-                if win == nil || frame.width < 400 || frame.height < 200 {
+                let heightBoundOK = tab == .general ? (frame.height >= 260 && frame.height < 560) : (frame.height >= 180)
+                if win == nil || frame.width < 400 || !heightBoundOK {
                     tabsOK = false
                 }
             }
             settingsWindow?.close()
-            record("settings-tabs", tabsOK)
+            record(
+                "settings-tabs",
+                tabsOK && maxSwitchMs < 80,
+                detail: String(format: "ok=%@ maxSwitch=%.1fms", tabsOK ? "true" : "false", maxSwitchMs)
+            )
+
+            let sampleRelease = AppRelease(
+                version: "9.9.9",
+                pageURL: AppMetadata.releasesURL,
+                dmgURL: nil,
+                notes: "### 新增\n- 支持可滚动双语更新窗口。\n\n---\n\n### Added\n- Scrollable bilingual update window."
+            )
+            let updateWindow = openUpdate(sampleRelease)
+            try? await Task.sleep(for: .milliseconds(160))
+            let updateFrame = updateWindow?.frame ?? .zero
+            let updateWindowOK = updateWindow?.identifier == UpdateWindowController.windowIdentifier
+                && updateWindow?.isVisible == true
+                && updateFrame.width >= 440
+                && updateFrame.height >= 260
+            updateWindow?.close()
+            record(
+                "update-window",
+                updateWindowOK,
+                detail: String(format: "w=%.0f h=%.0f", updateFrame.width, updateFrame.height)
+            )
 
             let previousTheme = store.settings.theme
             let aboutFirst = openAbout()
@@ -193,7 +276,7 @@ enum AppSelfCheck {
 
             panelController.collapse()
             try? await Task.sleep(for: .milliseconds(550))
-            record("collapse-and-smoke", !panelController.uiState.isExpanded)
+            record("collapse-and-smoke", !panelController.uiState.isExpanded && !panel.acceptsMouseMovedEvents)
 
             pendingExitCode = failures == 0 ? 0 : 1
             print(failures == 0 ? "SELFTEST PASS" : "SELFTEST FAIL (\(failures))")
@@ -226,6 +309,17 @@ enum AppSelfCheck {
             }
         }
         return nil
+    }
+
+    private static func collectHoverTrackingViews(in view: NSView) -> [HoverTrackingNSView] {
+        var result: [HoverTrackingNSView] = []
+        if let hoverView = view as? HoverTrackingNSView {
+            result.append(hoverView)
+        }
+        for child in view.subviews {
+            result.append(contentsOf: collectHoverTrackingViews(in: child))
+        }
+        return result
     }
 
     private static func sendKey(

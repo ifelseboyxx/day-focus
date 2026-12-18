@@ -49,70 +49,68 @@ extension InboxDrawerView {
     }
 
     private func archiveDayCard(_ archive: DayArchive) -> some View {
-        let isHovered = hoveringArchiveDayKey == archive.dateKey
         let totalItems = archive.big3.count + archive.inbox.count
 
-        return Button {
-            withAnimation(motion(DrawerTheme.Motion.interactiveSpring)) {
-                uiState.selectedArchiveDateKey = archive.dateKey
-            }
-        } label: {
-            VStack(alignment: .leading, spacing: Space.xs) {
-                HStack(spacing: Space.sm) {
-                    Text(archive.dateKey)
-                        .font(.system(size: 12, weight: .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.accent.opacity(0.94))
-
-                    if !archive.big3.isEmpty {
-                        Text(t.archiveFocusSummary(done: archive.completedBig3Count, total: archive.big3.count))
-                            .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
+        return HoverScope { isHovered in
+            Button {
+                withAnimation(motion(DrawerTheme.Motion.interactiveSpring)) {
+                    uiState.selectedArchiveDateKey = archive.dateKey
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    HStack(spacing: Space.sm) {
+                        Text(archive.dateKey)
+                            .font(.system(size: 12, weight: .semibold))
                             .monospacedDigit()
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .foregroundStyle(palette.textMuted)
-                            .padding(.horizontal, Space.sm)
-                            .frame(minHeight: Space.xl)
-                            .background(Capsule().fill(palette.surfaceQuickButton))
+                            .foregroundStyle(palette.accent.opacity(0.94))
+
+                        if !archive.big3.isEmpty {
+                            Text(t.archiveFocusSummary(done: archive.completedBig3Count, total: archive.big3.count))
+                                .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .foregroundStyle(palette.textMuted)
+                                .padding(.horizontal, Space.sm)
+                                .frame(minHeight: Space.xl)
+                                .background(Capsule().fill(palette.surfaceQuickButton))
+                        }
+
+                        Spacer()
+
+                        Text(t.itemCount(totalItems))
+                            .font(.system(size: 10.5))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.textDim)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: DrawerTheme.Typography.microSize, weight: .semibold))
+                            .foregroundStyle(isHovered ? palette.textSecondary : palette.textFaint)
                     }
 
-                    Spacer()
-
-                    Text(t.itemCount(totalItems))
-                        .font(.system(size: 10.5))
-                        .monospacedDigit()
-                        .foregroundStyle(palette.textDim)
-
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: DrawerTheme.Typography.microSize, weight: .semibold))
-                        .foregroundStyle(isHovered ? palette.textSecondary : palette.textFaint)
+                    if let preview = archive.big3.first?.text ?? archive.inbox.first?.text {
+                        Text(preview)
+                            .font(DrawerTheme.Typography.caption)
+                            .foregroundStyle(palette.textMuted)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .help(preview.count > 60 ? preview : "")
+                    }
                 }
-
-                if let preview = archive.big3.first?.text ?? archive.inbox.first?.text {
-                    Text(preview)
-                        .font(DrawerTheme.Typography.caption)
-                        .foregroundStyle(palette.textMuted)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .help(preview.count > 60 ? preview : "")
-                }
+                .padding(.horizontal, Space.md)
+                .padding(.vertical, Space.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                        .fill(isHovered ? palette.surfaceCardHover : palette.surfaceCard)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                                .strokeBorder(isHovered ? palette.borderHover : palette.borderCard, lineWidth: 0.6)
+                        )
+                )
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, Space.md)
-            .padding(.vertical, Space.sm)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .fill(isHovered ? palette.surfaceCardHover : palette.surfaceCard)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            .strokeBorder(isHovered ? palette.borderHover : palette.borderCard, lineWidth: 0.6)
-                    )
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            hoveringArchiveDayKey = hovering ? archive.dateKey : (hoveringArchiveDayKey == archive.dateKey ? nil : hoveringArchiveDayKey)
+            .buttonStyle(.plain)
         }
     }
 
@@ -203,68 +201,66 @@ extension InboxDrawerView {
     }
 
     func archiveBig3Row(_ item: Big3Item) -> some View {
-        let isHovered = hoveringArchiveItemID == item.id
         let isSynced = syncedArchiveItemIDs.contains(item.id)
 
-        return HStack(alignment: .center, spacing: Space.sm) {
-            Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                .font(.system(size: 12))
-                .foregroundStyle(item.isDone ? palette.doneAccent : palette.accent.opacity(0.68))
-                .frame(width: Space.lg, height: Space.xl)
+        return HoverScope { isHovered in
+            HStack(alignment: .center, spacing: Space.sm) {
+                Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 12))
+                    .foregroundStyle(item.isDone ? palette.doneAccent : palette.accent.opacity(0.68))
+                    .frame(width: Space.lg, height: Space.xl)
 
-            Text(item.text)
-                .font(DrawerTheme.Typography.compactBody)
-                .foregroundStyle(item.isDone ? palette.textDim : palette.textPrimary)
-                .strikethrough(item.isDone, color: palette.strikethrough)
-                .lineLimit(3)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help(item.text.count > 60 ? item.text : "")
+                Text(item.text)
+                    .font(DrawerTheme.Typography.compactBody)
+                    .foregroundStyle(item.isDone ? palette.textDim : palette.textPrimary)
+                    .strikethrough(item.isDone, color: palette.strikethrough)
+                    .lineLimit(3)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(item.text.count > 60 ? item.text : "")
 
-            if isSynced {
-                archiveSyncedBadge
-            } else if isHovered {
-                HStack(spacing: Space.xs) {
-                    if store.canAddBig3 {
-                        Button(t.syncToBig3) {
-                            if store.syncArchivedBig3ToToday(item, preferBig3: true) {
+                if isSynced {
+                    archiveSyncedBadge
+                } else if isHovered {
+                    HStack(spacing: Space.xs) {
+                        if store.canAddBig3 {
+                            Button(t.syncToBig3) {
+                                if store.syncArchivedBig3ToToday(item, preferBig3: true) {
+                                    syncedArchiveItemIDs.insert(item.id)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, Space.sm)
+                            .frame(minHeight: Space.xl)
+                            .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.accent.opacity(0.14)))
+                        }
+
+                        Button(t.syncToToday) {
+                            if store.syncArchivedBig3ToToday(item, preferBig3: false) {
                                 syncedArchiveItemIDs.insert(item.id)
                             }
                         }
                         .buttonStyle(.plain)
-                        .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                        .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(palette.accent)
+                        .foregroundStyle(palette.textBody)
                         .padding(.horizontal, Space.sm)
                         .frame(minHeight: Space.xl)
-                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.accent.opacity(0.14)))
+                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.surfaceFilterSelected))
                     }
-
-                    Button(t.syncToToday) {
-                        if store.syncArchivedBig3ToToday(item, preferBig3: false) {
-                            syncedArchiveItemIDs.insert(item.id)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(palette.textBody)
-                    .padding(.horizontal, Space.sm)
-                    .frame(minHeight: Space.xl)
-                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.surfaceFilterSelected))
                 }
             }
-        }
-        .padding(.horizontal, Space.sm)
-        .padding(.vertical, Space.sm)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(isHovered ? palette.surfaceCardHover : palette.surfaceCard)
-        )
-        .onHover { hovering in
-            hoveringArchiveItemID = hovering ? item.id : (hoveringArchiveItemID == item.id ? nil : hoveringArchiveItemID)
+            .padding(.horizontal, Space.sm)
+            .padding(.vertical, Space.sm)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                    .fill(isHovered ? palette.surfaceCardHover : palette.surfaceCard)
+            )
         }
         .contextMenu {
             if !isSynced {
@@ -297,53 +293,38 @@ extension InboxDrawerView {
     }
 
     func archiveInboxRow(_ item: InboxItem) -> some View {
-        let isHovered = hoveringArchiveItemID == item.id
         let isSynced = syncedArchiveItemIDs.contains(item.id)
 
-        return HStack(alignment: .center, spacing: Space.sm) {
-            if item.kind == .todo {
-                Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: DrawerTheme.Typography.captionSize))
-                    .foregroundStyle(item.isDone ? palette.doneAccent : palette.checkboxStroke)
-                    .frame(width: Space.lg, height: Space.xl)
-            } else {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(palette.noteSlate.opacity(0.70))
-                    .frame(width: 2, height: Space.md)
-                    .frame(width: Space.lg, height: Space.xl)
-            }
+        return HoverScope { isHovered in
+            HStack(alignment: .center, spacing: Space.sm) {
+                if item.kind == .todo {
+                    Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
+                        .font(.system(size: DrawerTheme.Typography.captionSize))
+                        .foregroundStyle(item.isDone ? palette.doneAccent : palette.checkboxStroke)
+                        .frame(width: Space.lg, height: Space.xl)
+                } else {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(palette.noteSlate.opacity(0.70))
+                        .frame(width: 2, height: Space.md)
+                        .frame(width: Space.lg, height: Space.xl)
+                }
 
-            Text(item.text)
-                .font(DrawerTheme.Typography.compactBody)
-                .foregroundStyle(item.isDone ? palette.textDim : palette.textBody)
-                .strikethrough(item.isDone, color: palette.strikethrough)
-                .lineSpacing(2)
-                .lineLimit(4)
-                .truncationMode(.tail)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help(item.text.count > 90 ? item.text : "")
+                Text(item.text)
+                    .font(DrawerTheme.Typography.compactBody)
+                    .foregroundStyle(item.isDone ? palette.textDim : palette.textBody)
+                    .strikethrough(item.isDone, color: palette.strikethrough)
+                    .lineSpacing(2)
+                    .lineLimit(4)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(item.text.count > 90 ? item.text : "")
 
-            if isSynced {
-                archiveSyncedBadge
-            } else if isHovered {
-                HStack(spacing: Space.xs) {
-                    Button(t.syncToToday) {
-                        if store.syncArchivedInboxItemToToday(item, toBig3: false) {
-                            syncedArchiveItemIDs.insert(item.id)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(palette.textBody)
-                    .padding(.horizontal, Space.sm)
-                    .frame(minHeight: Space.xl)
-                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.surfacePill))
-
-                    if store.canAddBig3 {
-                        Button(t.syncToBig3) {
-                            if store.syncArchivedInboxItemToToday(item, toBig3: true) {
+                if isSynced {
+                    archiveSyncedBadge
+                } else if isHovered {
+                    HStack(spacing: Space.xs) {
+                        Button(t.syncToToday) {
+                            if store.syncArchivedInboxItemToToday(item, toBig3: false) {
                                 syncedArchiveItemIDs.insert(item.id)
                             }
                         }
@@ -351,22 +332,35 @@ extension InboxDrawerView {
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
-                        .foregroundStyle(palette.accent)
+                        .foregroundStyle(palette.textBody)
                         .padding(.horizontal, Space.sm)
                         .frame(minHeight: Space.xl)
-                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.accent.opacity(0.14)))
+                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.surfacePill))
+
+                        if store.canAddBig3 {
+                            Button(t.syncToBig3) {
+                                if store.syncArchivedInboxItemToToday(item, toBig3: true) {
+                                    syncedArchiveItemIDs.insert(item.id)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .foregroundStyle(palette.accent)
+                            .padding(.horizontal, Space.sm)
+                            .frame(minHeight: Space.xl)
+                            .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.accent.opacity(0.14)))
+                        }
                     }
                 }
             }
-        }
-        .padding(.horizontal, Space.sm)
-        .padding(.vertical, Space.sm)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(isHovered ? palette.surfaceSubtleHover : Color.clear)
-        )
-        .onHover { hovering in
-            hoveringArchiveItemID = hovering ? item.id : (hoveringArchiveItemID == item.id ? nil : hoveringArchiveItemID)
+            .padding(.horizontal, Space.sm)
+            .padding(.vertical, Space.sm)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
+                    .fill(isHovered ? palette.surfaceSubtleHover : Color.clear)
+            )
         }
         .contextMenu {
             if !isSynced {

@@ -37,6 +37,153 @@ enum ReminderMentionHelper {
     }
 }
 
+/// Isolates pointer hover state inside a single row and tracks reliably inside `.nonactivatingPanel`
+/// windows even while `NSRunningApplication.current.isActive == false`.
+struct HoverScope<Content: View>: View {
+    @State private var isHovered = false
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
+        content(isHovered)
+            .contentShape(Rectangle())
+            .background(
+                HoverTrackingBridge { hovering in
+                    if isHovered != hovering {
+                        isHovered = hovering
+                    }
+                }
+            )
+    }
+}
+
+@MainActor
+final class HoverTrackingNSView: NSView {
+    var onHoverChange: ((Bool) -> Void)?
+    private var trackingArea: NSTrackingArea?
+    private(set) var isCurrentlyHovered = false
+    nonisolated(unsafe) private var menuEndObserver: Any?
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let existing = trackingArea {
+            removeTrackingArea(existing)
+            trackingArea = nil
+        }
+        guard window != nil else { return }
+        var options: NSTrackingArea.Options = [
+            .mouseEnteredAndExited,
+            .activeAlways,
+            .inVisibleRect
+        ]
+        if isCurrentlyHovered {
+            options.insert(.assumeInside)
+        }
+        let area = NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil)
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            updateTrackingAreas()
+        }
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if newWindow == nil {
+            if let existing = trackingArea {
+                removeTrackingArea(existing)
+                trackingArea = nil
+            }
+            removeMenuObserver()
+            isCurrentlyHovered = false
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        reportHover(true)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        reportHover(false)
+    }
+
+    private func reportHover(_ hovering: Bool) {
+        guard isCurrentlyHovered != hovering else { return }
+        isCurrentlyHovered = hovering
+        if hovering {
+            installMenuObserver()
+        } else {
+            removeMenuObserver()
+        }
+        onHoverChange?(hovering)
+    }
+
+    private func installMenuObserver() {
+        guard menuEndObserver == nil else { return }
+        menuEndObserver = NotificationCenter.default.addObserver(
+            forName: NSMenu.didEndTrackingNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.syncHoverAfterMenuClosed()
+            }
+        }
+    }
+
+    private func removeMenuObserver() {
+        if let observer = menuEndObserver {
+            NotificationCenter.default.removeObserver(observer)
+            menuEndObserver = nil
+        }
+    }
+
+    private func syncHoverAfterMenuClosed() {
+        guard isCurrentlyHovered else { return }
+        if !isPointerInsideVisibleBounds() {
+            reportHover(false)
+        }
+    }
+
+    private func isPointerInsideVisibleBounds() -> Bool {
+        guard let window, window.isVisible, !window.ignoresMouseEvents else { return false }
+        let screenPoint = NSEvent.mouseLocation
+        guard NSWindow.windowNumber(at: screenPoint, belowWindowWithWindowNumber: 0) == window.windowNumber else {
+            return false
+        }
+        let windowPoint = window.convertPoint(fromScreen: screenPoint)
+        let localPoint = convert(windowPoint, from: nil)
+        return visibleRect.contains(localPoint)
+    }
+
+    deinit {
+        if let observer = menuEndObserver {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+}
+
+private struct HoverTrackingBridge: NSViewRepresentable {
+    let onHoverChange: (Bool) -> Void
+
+    func makeNSView(context: Context) -> HoverTrackingNSView {
+        let view = HoverTrackingNSView()
+        view.onHoverChange = onHoverChange
+        return view
+    }
+
+    func updateNSView(_ nsView: HoverTrackingNSView, context: Context) {
+        nsView.onHoverChange = onHoverChange
+    }
+}
+
 struct TactilePressButtonStyle: ButtonStyle {
     var pressedScale: CGFloat = 0.96
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -35,10 +35,6 @@ struct InboxDrawerView: View {
     @State var inboxDragAccumulatedStepY: CGFloat = 0
     @State var inboxDidReorderDuringDrag: Bool = false
 
-    @State var hoveringInboxID: UUID? = nil
-    @State var hoveringBig3ID: UUID? = nil
-    @State var hoveringArchiveItemID: UUID? = nil
-    @State var hoveringArchiveDayKey: String? = nil
     @State var syncedArchiveItemIDs: Set<UUID> = []
 
     enum PendingDeleteTarget: Equatable {

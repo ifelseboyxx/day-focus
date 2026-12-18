@@ -1,6 +1,19 @@
 import AppKit
 import DayFocusCore
+import QuartzCore
 import SwiftUI
+
+@MainActor
+private final class SettingsHeightBridge {
+    var latestHeight: CGFloat = 0
+    var onHeightChange: ((CGFloat) -> Void)?
+
+    func report(_ height: CGFloat) {
+        guard height > 40 else { return }
+        latestHeight = height
+        onHeightChange?(height)
+    }
+}
 
 @MainActor
 final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDelegate {
@@ -9,6 +22,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
     private let store: DumpStore
     private let windowState: SettingsWindowState
     private let hostingController: NSHostingController<SettingsView>
+    private let heightBridge = SettingsHeightBridge()
     private var hasPositioned = false
     private var animateNextResize = false
     private var lastMeasuredHeight: CGFloat = 0
@@ -34,7 +48,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         toolbar.showsBaselineSeparator = true
         self.toolbar = toolbar
 
-        var onHeightChange: ((CGFloat) -> Void)?
+        let heightBridge = self.heightBridge
         let rootView = SettingsView(
             store: store,
             windowState: windowState,
@@ -47,7 +61,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
             onOpenAbout: onOpenAbout,
             onQuit: onQuit,
             onMeasuredHeightChange: { height in
-                onHeightChange?(height)
+                heightBridge.report(height)
             }
         )
 
@@ -65,7 +79,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
 
         super.init()
 
-        onHeightChange = { [weak self] height in
+        heightBridge.onHeightChange = { [weak self] height in
             self?.handleMeasuredHeight(height)
         }
 
@@ -73,12 +87,18 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         window.delegate = self
         window.toolbar = toolbar
 
-        let initialSize = hostingController.sizeThatFits(
-            in: NSSize(width: DrawerTheme.Metrics.settingsWidth, height: DrawerTheme.Metrics.settingsHeight)
+        hostingController.view.frame = NSRect(
+            origin: .zero,
+            size: NSSize(width: DrawerTheme.Metrics.settingsWidth, height: 320)
         )
-        let clampedHeight = clampContentHeight(initialSize.height)
-        lastMeasuredHeight = clampedHeight
-        window.setContentSize(NSSize(width: DrawerTheme.Metrics.settingsWidth, height: clampedHeight))
+        hostingController.view.layoutSubtreeIfNeeded()
+        if heightBridge.latestHeight > 40 {
+            handleMeasuredHeight(heightBridge.latestHeight)
+        } else if lastMeasuredHeight == 0 {
+            let fallbackHeight = clampContentHeight(400)
+            lastMeasuredHeight = fallbackHeight
+            window.setContentSize(NSSize(width: DrawerTheme.Metrics.settingsWidth, height: fallbackHeight))
+        }
     }
 
     @discardableResult
@@ -88,6 +108,10 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         select(tab: targetTab, animated: isAlreadyVisible && !isSnapshotMode)
 
         if !hasPositioned {
+            hostingController.view.layoutSubtreeIfNeeded()
+            if heightBridge.latestHeight > 40 {
+                handleMeasuredHeight(heightBridge.latestHeight)
+            }
             window.center()
             hasPositioned = true
         }
@@ -104,7 +128,7 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
             windowState.selectedTab = tab
         }
         window.title = tab.title(store.l10n)
-        if tab == .routine {
+        if changed && tab == .routine {
             store.reloadRoutinesFromDisk()
         }
     }
@@ -134,7 +158,10 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         guard rawHeight > 40 else { return }
         let targetHeight = clampContentHeight(rawHeight)
         let delta = abs(targetHeight - lastMeasuredHeight)
-        guard delta >= 1 else { return }
+        guard delta >= 1 else {
+            animateNextResize = false
+            return
+        }
         lastMeasuredHeight = targetHeight
 
         let shouldAnimate = animateNextResize
@@ -148,7 +175,16 @@ final class SettingsWindowController: NSObject, NSToolbarDelegate, NSWindowDeleg
         var nextFrame = window.frameRect(forContentRect: NSRect(origin: .zero, size: targetContentSize))
         nextFrame.origin.x = currentFrame.origin.x
         nextFrame.origin.y = currentFrame.maxY - nextFrame.height
-        window.setFrame(nextFrame, display: true, animate: shouldAnimate)
+        if shouldAnimate {
+            // Non-blocking animator avoids AppKit's synchronous modal resize loop that stalls rapid tab clicks.
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.14
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                window.animator().setFrame(nextFrame, display: true)
+            }
+        } else {
+            window.setFrame(nextFrame, display: true, animate: false)
+        }
     }
 
     // MARK: - NSToolbarDelegate
