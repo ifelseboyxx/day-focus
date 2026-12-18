@@ -27,6 +27,10 @@
 
   <br />
   <img src="docs/hero-zh.png" width="100%" alt="DayFocus 产品界面预览" />
+
+  <p>
+    <a href="docs/media/day-focus-film-zh.mp4"><strong>演示视频</strong></a>（18 秒，1080p60，MP4）
+  </p>
 </div>
 
 <br />
@@ -153,3 +157,5 @@ type: day-focus
 ## 致谢与开源协议
 
 本项目基于 [qizong007/today-dump](https://github.com/qizong007/today-dump) Fork 演进，遵循 [MIT License](LICENSE) 开源。
+
+演示短片配乐："Effervescence" by Scott Buckley，依据 [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可使用（www.scottbuckley.com.au）。

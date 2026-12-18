@@ -27,6 +27,10 @@
 
   <br />
   <img src="docs/hero-en.png" width="100%" alt="DayFocus Product Preview" />
+
+  <p>
+    <a href="docs/media/day-focus-film-en.mp4"><strong>Demo video</strong></a> (18 s, 1080p60, MP4)
+  </p>
 </div>
 
 <br />
@@ -153,3 +157,5 @@ Requires **macOS 14+** and **Swift 6** (with zero external package dependencies)
 ## Credits and License
 
 Forked from [qizong007/today-dump](https://github.com/qizong007/today-dump) and maintained under the [MIT License](LICENSE).
+
+Demo film music: "Effervescence" by Scott Buckley, released under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) (www.scottbuckley.com.au).
