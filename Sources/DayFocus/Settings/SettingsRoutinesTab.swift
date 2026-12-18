@@ -1,0 +1,429 @@
+import AppKit
+import DayFocusCore
+import SwiftUI
+
+extension SettingsView {
+    var routineTabView: some View {
+        Form {
+            Section {
+                ForEach(Array(store.routines.enumerated()), id: \.element.id) { index, item in
+                    routineRow(item, index: index, total: store.routines.count)
+                }
+                routineAddRow
+            } header: {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(t.sectionRoutineList)
+                    Spacer()
+                    if let feedback = routineApplyFeedback {
+                        Text(feedback)
+                            .font(.system(size: DrawerTheme.Typography.settingsCaptionSize))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .transition(.opacity)
+                    }
+                    Button(t.routineApplyTodayButton) {
+                        let count = store.applyRoutinesToToday(markApplied: true)
+                        withAnimation(DrawerTheme.Motion.quickEase) {
+                            routineApplyFeedback = t.msgRoutinesApplied(count)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(store.routines.isEmpty)
+                }
+            } footer: {
+                Text(t.routineDescription)
+                    .font(.system(size: DrawerTheme.Typography.settingsCaptionSize))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, Space.xs)
+            }
+
+            Section {
+                HStack(spacing: Space.sm) {
+                    Text(routineDisplayPath)
+                        .font(.system(size: DrawerTheme.Typography.settingsFooterSize, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+
+                    Spacer(minLength: Space.md)
+
+                    Button(t.routineOpenFileHelp) {
+                        revealRoutineInFinder()
+                    }
+                    .buttonStyle(.link)
+                    .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
+                }
+                .padding(.vertical, 2)
+            } header: {
+                Text(t.sectionRoutineFile)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { installRoutineKeyMonitor() }
+        .onDisappear { removeRoutineKeyMonitor() }
+        .onChange(of: newRoutineText) { _, newValue in
+            if routineMentionDismissedText != nil && routineMentionDismissedText != newValue {
+                routineMentionDismissedText = nil
+            }
+            routineMentionIndex = 0
+            routineMentionNavigated = false
+        }
+    }
+
+    // MARK: - @ time menu for the add field
+
+    private var routineMentionMatch: ReminderMentionMatch? {
+        guard isRoutineAddFocused, routineMentionDismissedText != newRoutineText else { return nil }
+        return ReminderTime.activeMention(in: newRoutineText)
+    }
+
+    private var routineMentionSuggestions: [ReminderSuggestion] {
+        guard let match = routineMentionMatch else { return [] }
+        return ReminderTime.suggestions(
+            forQuery: match.query,
+            now: store.currentNow(),
+            timeZone: store.activeTimeZone,
+            limit: 4
+        )
+    }
+
+    private func applyRoutineSuggestion(_ suggestion: ReminderSuggestion) {
+        newRoutineText = ReminderMentionHelper.removingMentionToken(from: newRoutineText)
+        withAnimation(DrawerTheme.Motion.quickEase) {
+            pendingRoutineReminder = suggestion.time
+        }
+        routineMentionIndex = 0
+        routineMentionNavigated = false
+        isRoutineAddFocused = true
+    }
+
+    private func installRoutineKeyMonitor() {
+        guard routineKeyMonitor == nil else { return }
+        routineKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let suggestions = routineMentionSuggestions
+            guard !suggestions.isEmpty else { return event }
+            if let editor = event.window?.firstResponder as? NSTextView, editor.hasMarkedText() {
+                return event
+            }
+            let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard mods.isEmpty else { return event }
+
+            let count = suggestions.count
+            let current = min(max(0, routineMentionIndex), count - 1)
+            switch event.keyCode {
+            case 123:
+                routineMentionIndex = ReminderMentionHelper.nextIndex(current: current, count: count, direction: .left)
+                routineMentionNavigated = true
+                return nil
+            case 124:
+                routineMentionIndex = ReminderMentionHelper.nextIndex(current: current, count: count, direction: .right)
+                routineMentionNavigated = true
+                return nil
+            case 125:
+                routineMentionIndex = ReminderMentionHelper.nextIndex(current: current, count: count, direction: .down)
+                routineMentionNavigated = true
+                return nil
+            case 126:
+                routineMentionIndex = ReminderMentionHelper.nextIndex(current: current, count: count, direction: .up)
+                routineMentionNavigated = true
+                return nil
+            case 36, 76:
+                if routineMentionMatch?.isCompleteClockTime == true && !routineMentionNavigated {
+                    return event
+                }
+                applyRoutineSuggestion(suggestions[current])
+                return nil
+            case 48:
+                applyRoutineSuggestion(suggestions[current])
+                return nil
+            case 53:
+                routineMentionDismissedText = newRoutineText
+                return nil
+            default:
+                return event
+            }
+        }
+    }
+
+    private func removeRoutineKeyMonitor() {
+        if let monitor = routineKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        routineKeyMonitor = nil
+    }
+
+    private var routineAddRow: some View {
+        VStack(alignment: .leading, spacing: Space.sm) {
+            HStack(spacing: Space.sm) {
+                Image(systemName: "plus")
+                    .font(.system(size: DrawerTheme.Typography.stripSize, weight: .medium))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: Space.lg)
+
+                TextField("", text: $newRoutineText, prompt: Text(t.routineAddPlaceholder))
+                    .textFieldStyle(.plain)
+                    .labelsHidden()
+                    .font(DrawerTheme.Typography.body)
+                    .focused($isRoutineAddFocused)
+                    .onSubmit { addNewRoutine() }
+
+                if let preview = CaptureParser.detectReminderPreview(newRoutineText, isTodo: true) {
+                    routineTimeChip(preview)
+                } else if let pending = pendingRoutineReminder {
+                    Button {
+                        withAnimation(DrawerTheme.Motion.quickEase) {
+                            pendingRoutineReminder = nil
+                        }
+                    } label: {
+                        HStack(spacing: Space.xs) {
+                            routineTimeChip(pending)
+                            Image(systemName: "xmark")
+                                .font(.system(size: DrawerTheme.Typography.pillSize, weight: .bold))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .help(t.clearReminderButton)
+                    .accessibilityLabel(t.a11yClearReminderButton)
+                }
+            }
+
+            if !routineMentionSuggestions.isEmpty {
+                ReminderMentionMenuView(
+                    suggestions: routineMentionSuggestions,
+                    selectedIndex: routineMentionIndex,
+                    style: .nativeAdaptive,
+                    t: t,
+                    onPick: applyRoutineSuggestion
+                )
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .padding(.vertical, Space.xs)
+        .animation(DrawerTheme.Motion.quickEase, value: routineMentionSuggestions.isEmpty)
+    }
+
+    private func routineTimeChip(_ time: ReminderTime) -> some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "alarm.fill")
+                .font(.system(size: DrawerTheme.Typography.pillSize))
+            Text(time.formatted)
+                .font(.system(size: DrawerTheme.Typography.stripSize, weight: .medium))
+                .monospacedDigit()
+        }
+        .foregroundStyle(DrawerTheme.Colors.settingsAlertRed)
+        .padding(.horizontal, Space.sm)
+        .padding(.vertical, Space.xs)
+        .background(Capsule().fill(DrawerTheme.Colors.settingsAlertRed.opacity(0.13)))
+    }
+
+    private func routineRow(_ item: RoutineItem, index: Int, total: Int) -> some View {
+        let isHovered = hoveredRoutineID == item.id
+        let isEditingTime = editingReminderRoutineID == item.id
+
+        return HStack(spacing: Space.sm) {
+            Circle()
+                .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.2)
+                .frame(width: 12, height: 12)
+                .frame(width: Space.lg)
+
+            if editingRoutineID == item.id {
+                TextField("", text: $editingRoutineText)
+                    .textFieldStyle(.plain)
+                    .labelsHidden()
+                    .font(DrawerTheme.Typography.body)
+                    .focused($focusedRoutineEditID, equals: item.id)
+                    .onSubmit {
+                        commitRoutineEdit(id: item.id)
+                    }
+                    .onExitCommand {
+                        editingRoutineID = nil
+                    }
+                    .onChange(of: focusedRoutineEditID) { oldVal, newVal in
+                        if oldVal == item.id && newVal != item.id && editingRoutineID == item.id {
+                            commitRoutineEdit(id: item.id)
+                        }
+                    }
+            } else {
+                Text(item.text)
+                    .font(DrawerTheme.Typography.body)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) {
+                        beginRoutineEdit(item)
+                    }
+            }
+
+            if isHovered || isEditingTime {
+                HStack(spacing: Space.sm) {
+                    if total > 1 {
+                        Button { store.moveRoutine(id: item.id, by: -1) } label: {
+                            Image(systemName: "chevron.up")
+                        }
+                        .disabled(index == 0)
+                        .accessibilityLabel(t.moveUpAction)
+
+                        Button { store.moveRoutine(id: item.id, by: 1) } label: {
+                            Image(systemName: "chevron.down")
+                        }
+                        .disabled(index == total - 1)
+                        .accessibilityLabel(t.moveDownAction)
+                    }
+
+                    Button {
+                        if isEditingTime { editingReminderRoutineID = nil }
+                        store.removeRoutine(id: item.id)
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .help(t.deleteHelp)
+                    .accessibilityLabel(t.deleteHelp)
+                }
+                .buttonStyle(.borderless)
+                .font(.system(size: DrawerTheme.Typography.stripSize))
+                .foregroundStyle(.secondary)
+                .transition(.opacity)
+            }
+
+            Button {
+                openRoutineReminderEditor(for: item)
+            } label: {
+                if let time = item.reminderTime {
+                    routineTimeChip(time)
+                } else {
+                    Image(systemName: "alarm")
+                        .font(.system(size: DrawerTheme.Typography.bodySize))
+                        .foregroundStyle(isHovered ? .secondary : .tertiary)
+                        .frame(width: Space.xxl, height: Space.xl)
+                        .contentShape(Rectangle())
+                }
+            }
+            .buttonStyle(.plain)
+            .help(item.reminderTime != nil ? t.editReminderHelp : t.setReminderHelp)
+            .accessibilityLabel(item.reminderTime != nil ? t.editReminderHelp : t.setReminderHelp)
+            .popover(
+                isPresented: Binding(
+                    get: { editingReminderRoutineID == item.id },
+                    set: { if !$0 { editingReminderRoutineID = nil } }
+                ),
+                arrowEdge: .bottom
+            ) {
+                routineReminderPopover(for: item)
+            }
+        }
+        .padding(.vertical, Space.xs)
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            withAnimation(DrawerTheme.Motion.quickEase) {
+                hoveredRoutineID = hovering ? item.id : (hoveredRoutineID == item.id ? nil : hoveredRoutineID)
+            }
+        }
+        .contextMenu {
+            Button(t.editAction) { beginRoutineEdit(item) }
+            Button(item.reminderTime != nil ? t.editReminderHelp : t.setReminderHelp) {
+                openRoutineReminderEditor(for: item)
+            }
+            if item.reminderTime != nil {
+                Button(t.clearReminderAction) {
+                    store.setRoutineReminder(id: item.id, time: nil)
+                }
+            }
+            if total > 1 {
+                Divider()
+                Button(t.moveUpAction) { store.moveRoutine(id: item.id, by: -1) }
+                    .disabled(index == 0)
+                Button(t.moveDownAction) { store.moveRoutine(id: item.id, by: 1) }
+                    .disabled(index == total - 1)
+            }
+            Divider()
+            Button(t.deleteHelp, role: .destructive) {
+                if isEditingTime { editingReminderRoutineID = nil }
+                store.removeRoutine(id: item.id)
+            }
+        }
+    }
+
+    private func beginRoutineEdit(_ item: RoutineItem) {
+        editingRoutineText = item.text
+        editingRoutineID = item.id
+        DispatchQueue.main.async {
+            focusedRoutineEditID = item.id
+        }
+    }
+
+    private func commitRoutineEdit(id: UUID) {
+        store.updateRoutine(id: id, text: editingRoutineText)
+        editingRoutineID = nil
+    }
+
+    private func routineReminderPopover(for item: RoutineItem) -> some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            DatePicker("", selection: $routineReminderDraft, displayedComponents: .hourAndMinute)
+                .datePickerStyle(.stepperField)
+                .labelsHidden()
+                .font(.system(size: DrawerTheme.Typography.bodySize).monospacedDigit())
+                .environment(\.timeZone, store.activeTimeZone)
+
+            HStack(spacing: Space.sm) {
+                if item.reminderTime != nil {
+                    Button(t.clearReminderButton, role: .destructive) {
+                        store.setRoutineReminder(id: item.id, time: nil)
+                        editingReminderRoutineID = nil
+                    }
+                }
+                Spacer(minLength: Space.lg)
+                Button(t.saveReminderButton) {
+                    saveRoutineReminder(for: item.id)
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+            .controlSize(.small)
+        }
+        .padding(Space.lg)
+        .frame(width: DrawerTheme.Metrics.reminderPopoverWidth)
+    }
+
+    private func addNewRoutine() {
+        if store.addRoutine(text: newRoutineText, reminderTime: pendingRoutineReminder) != nil {
+            newRoutineText = ""
+            pendingRoutineReminder = nil
+            routineApplyFeedback = nil
+        }
+    }
+
+    private func openRoutineReminderEditor(for item: RoutineItem) {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = store.activeTimeZone
+        let time = item.reminderTime ?? ReminderTime(hour: 9, minute: 0)!
+        routineReminderDraft = cal.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: store.currentNow()) ?? Date()
+        editingReminderRoutineID = item.id
+    }
+
+    private func saveRoutineReminder(for id: UUID) {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = store.activeTimeZone
+        let comps = cal.dateComponents([.hour, .minute], from: routineReminderDraft)
+        if let time = ReminderTime(hour: comps.hour ?? 9, minute: comps.minute ?? 0) {
+            store.setRoutineReminder(id: id, time: time)
+        }
+        editingReminderRoutineID = nil
+    }
+
+    private var routineDisplayPath: String {
+        abbreviateHome(store.routineFileURL.path)
+    }
+
+    private func revealRoutineInFinder() {
+        let fileURL = store.routineFileURL
+        if !FileManager.default.fileExists(atPath: fileURL.path) {
+            try? FileManager.default.createDirectory(at: store.routineFolderURL, withIntermediateDirectories: true)
+            let initial = RoutineDocumentCodec.render(store.routines)
+            try? initial.write(to: fileURL, atomically: true, encoding: .utf8)
+        }
+        RevealInFinderHelper.reveal(fileURL: fileURL, fallbackDirectory: store.routineFolderURL)
+    }
+}

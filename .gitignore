@@ -1,0 +1,33 @@
+# macOS & Finder
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Trashes
+
+# SwiftPM & Xcode
+.build/
+.swiftpm/
+.swiftpm/xcode/
+*.xcodeproj
+*.xcworkspace
+*.noindex/
+DerivedData/
+
+# Build & Release Artifacts
+dist/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editors & Local Workspace
+.idea/
+*.sw?
+.scratch/
+.claude/settings.local.json
+CLAUDE.local.md
+AGENTS.local.md
+.env
+.env.*
+!.env.example

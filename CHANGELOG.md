@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to `day-focus` are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-18
+
+### Added
+
+- Launch **DayFocus** (`com.ifelseboyxx.dayfocus`), a zero-dependency Swift 6 macOS 14+ top-bezel and menu-bar daily inbox storing pure Markdown (`YYYY-MM-DD.md` and `Routines/routines.md`) with lossless YAML frontmatter, custom heading, and trailing-section preservation plus Obsidian Vault detection.
+- Redesign collapsed notch-display bezel geometry (`BezelStripMetrics`) so the right edge stays flush against the physical camera housing (`8pt` concave fillet, `0pt` vertical protrusion) while displaying status dots, Warm Gold Focus text, and due reminders on the left shoulder without obstructing menu bar icons.
+- Add multi-action Undo stack (`Command + Z` and inline undo banner) covering Big 3 deletion, Inbox deletion, Routine deletion, and Morning Whisper dismissal.
+- Add full `.contextMenu` row menus (including Todo <-> Note conversion, focus toggle, inline edit, reminder management, reorder, copy, and delete) and expanded keyboard shortcuts (`Command + B` archive, `Command + P` pin, `Command + H` completed visibility, `Command + Left/Right` filters, `Command + Z` undo).
+- Complete native grouped macOS Settings (`General`, `Routine`, `Shortcuts`) exposing ambient dots, hover dwell delay, midnight reset toggle, Launch at Login status and System Settings shortcut, focus preview length up to 24 characters, and a full shortcuts cheat sheet.
+- Add VoiceOver accessibility labels across bezel controls, checkboxes, and menu bar status items, paired with `@Environment(\.accessibilityReduceMotion)` support replacing springs and continuous pulses with dissolves.
+- Add layered Liquid Glass app icon (`Icon/AppIcon.icon` compiled into `Resources/Assets.car`, `Resources/AppIcon.icns`, and `Resources/AppIcon-1024.png`), redesigned `Resources/DMGBackground.png` and `docs/hero-{en,zh}.png`, and neutral `VaultBadgeIcon`.
+- Add 4pt design tokens (`DrawerTheme`, `Grid`, `StatusDotPalette`), layout verification (`Scripts/grid-lint.sh`, `Scripts/check-layout.swift`, `Scripts/snap.sh`), in-app self-test (`Scripts/selftest.sh`), repository validation (`Scripts/validate-repo.py`, `Scripts/verify.sh`), GitHub Releases update checks (`AppMetadata.latestReleaseURL`), and GitHub Actions `CI` and `Release` workflows.
+
+### Notes
+
+- Evolved from the MIT-licensed `qizong007/today-dump` v0.1.3 baseline, preserving upstream MIT copyright alongside `ifelseboyxx` in `LICENSE` and keeping read compatibility for legacy `type: today-dump` daily Markdown frontmatter.
+
+[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ifelseboyxx/day-focus/releases/tag/v1.0.0

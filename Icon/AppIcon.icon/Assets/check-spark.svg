@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="warmGold" x1="0.20" y1="0.05" x2="0.80" y2="0.95">
+      <stop offset="0%" stop-color="#FFEBA8"/>
+      <stop offset="50%" stop-color="#F5C26B"/>
+      <stop offset="100%" stop-color="#D88E26"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#warmGold)" d="M 309.8 464.2 L 473.8 628.2 A 62 62 0 0 1 386.2 715.8 L 222.2 551.8 A 62 62 0 0 1 309.8 464.2 Z"/>
+</svg>
