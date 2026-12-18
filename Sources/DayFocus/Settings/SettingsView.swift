@@ -5,10 +5,43 @@ import SwiftUI
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case general
+    case storage
+    case appearance
     case routine
     case shortcuts
 
     var id: String { rawValue }
+
+    var toolbarItemIdentifier: NSToolbarItem.Identifier {
+        NSToolbarItem.Identifier("dayfocus.settings.\(rawValue)")
+    }
+
+    init?(toolbarItemIdentifier: NSToolbarItem.Identifier) {
+        let prefix = "dayfocus.settings."
+        guard toolbarItemIdentifier.rawValue.hasPrefix(prefix) else { return nil }
+        let suffix = String(toolbarItemIdentifier.rawValue.dropFirst(prefix.count))
+        self.init(rawValue: suffix)
+    }
+
+    func title(_ t: L10n) -> String {
+        switch self {
+        case .general: return t.settingsTabGeneral
+        case .storage: return t.settingsTabStorage
+        case .appearance: return t.settingsTabAppearance
+        case .routine: return t.settingsTabRoutine
+        case .shortcuts: return t.shortcutsTabTitle
+        }
+    }
+
+    var symbolName: String {
+        switch self {
+        case .general: return "gearshape"
+        case .storage: return "externaldrive"
+        case .appearance: return "paintpalette"
+        case .routine: return "checklist"
+        case .shortcuts: return "keyboard"
+        }
+    }
 }
 
 @MainActor
@@ -30,13 +63,19 @@ final class SettingsWindowState {
 }
 
 struct SettingsView: View {
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.accessibilityReduceMotion) var reduceMotion
     @Bindable var store: DumpStore
     @Bindable var windowState: SettingsWindowState
     let updates: UpdateController
     let onHotKeyChanged: (HotKeyPreset) -> Void
     let onTriggerModeChanged: () -> Void
     let onLanguageChanged: () -> Void
+    let onAppearanceChanged: () -> Void
+    let onThemeChanged: () -> Void
+    let onOpenAbout: () -> Void
     let onQuit: () -> Void
+    let onMeasuredHeightChange: (CGFloat) -> Void
 
     @State var launchAtLogin: Bool = LaunchAtLogin.isEnabled
     @State var newRoutineText: String = ""
@@ -61,7 +100,11 @@ struct SettingsView: View {
         onHotKeyChanged: @escaping (HotKeyPreset) -> Void,
         onTriggerModeChanged: @escaping () -> Void,
         onLanguageChanged: @escaping () -> Void,
-        onQuit: @escaping () -> Void
+        onAppearanceChanged: @escaping () -> Void = {},
+        onThemeChanged: @escaping () -> Void = {},
+        onOpenAbout: @escaping () -> Void,
+        onQuit: @escaping () -> Void,
+        onMeasuredHeightChange: @escaping (CGFloat) -> Void = { _ in }
     ) {
         self._store = Bindable(wrappedValue: store)
         self._windowState = Bindable(wrappedValue: windowState)
@@ -69,68 +112,55 @@ struct SettingsView: View {
         self.onHotKeyChanged = onHotKeyChanged
         self.onTriggerModeChanged = onTriggerModeChanged
         self.onLanguageChanged = onLanguageChanged
+        self.onAppearanceChanged = onAppearanceChanged
+        self.onThemeChanged = onThemeChanged
+        self.onOpenAbout = onOpenAbout
         self.onQuit = onQuit
+        self.onMeasuredHeightChange = onMeasuredHeightChange
     }
 
     var t: L10n { store.l10n }
 
-    private var appVersionText: String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.1"
-        return "\(AppMetadata.appName) v\(version)"
+    var settingsPalette: DrawerPalette {
+        DrawerTheme.palette(for: store.settings.theme, isLight: colorScheme == .light)
+    }
+
+    var appVersionShort: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.0"
+        return "v\(version)"
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Picker("", selection: $windowState.selectedTab) {
-                Text(t.settingsTabGeneral).tag(SettingsTab.general)
-                Text(t.settingsTabRoutine).tag(SettingsTab.routine)
-                Text(t.shortcutsTabTitle).tag(SettingsTab.shortcuts)
+        Group {
+            switch windowState.selectedTab {
+            case .general:
+                generalTabView
+            case .storage:
+                storageTabView
+            case .appearance:
+                appearanceTabView
+            case .routine:
+                routineTabView
+            case .shortcuts:
+                shortcutsTabView
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: DrawerTheme.Metrics.settingsSegmentedWidth)
-            .padding(.vertical, Space.md)
-
-            Divider()
-
-            Group {
-                switch windowState.selectedTab {
-                case .general:
-                    generalTabView
-                case .routine:
-                    routineTabView
-                case .shortcuts:
-                    shortcutsTabView
-                }
-            }
-            .id(windowState.selectedTab)
-            .fitsContent(max: DrawerTheme.Metrics.settingsHeight)
-
-            Divider()
-
-            HStack {
-                Text(appVersionText)
-                    .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-
-                if UpdateChecker.isConfigured {
-                    updateStatusView
-                }
-
-                Spacer()
-
-                Button(role: .destructive) {
-                    onQuit()
-                } label: {
-                    Text(t.menuQuit)
-                }
-                .controlSize(.regular)
-            }
-            .padding(.horizontal, Space.xl)
-            .padding(.vertical, Space.md)
         }
-        .frame(width: DrawerTheme.Metrics.settingsWidth)
+        .id(windowState.selectedTab)
+        .fixedSize(horizontal: false, vertical: true)
+        .background {
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear {
+                        onMeasuredHeightChange(proxy.size.height)
+                    }
+                    .onChange(of: proxy.size.height) { _, newHeight in
+                        onMeasuredHeightChange(newHeight)
+                    }
+            }
+        }
+        .frame(width: DrawerTheme.Metrics.settingsWidth, alignment: .topLeading)
+        .tint(DrawerTheme.settingsTint(for: store.settings.theme, colorScheme: colorScheme))
+        .environment(\.drawerPalette, settingsPalette)
         .noInitialFocus()
         .onChange(of: windowState.selectedTab) { _, tab in
             if tab == .routine {
@@ -146,42 +176,6 @@ struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             launchAtLogin = LaunchAtLogin.isEnabled
-        }
-    }
-
-    @ViewBuilder
-    private var updateStatusView: some View {
-        switch updates.state {
-        case .checking:
-            HStack(spacing: Space.xs) {
-                ProgressView().controlSize(.mini)
-                Text(t.updateChecking)
-            }
-            .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
-            .foregroundStyle(.secondary)
-        case let .available(release):
-            Button {
-                updates.presentAvailable(release)
-            } label: {
-                Text(t.updateAvailableShort(release.version))
-                    .font(.system(size: DrawerTheme.Typography.settingsFooterSize, weight: .medium))
-            }
-            .buttonStyle(.link)
-        case .upToDate:
-            Button(t.updateUpToDateShort) { updates.checkNow() }
-                .buttonStyle(.link)
-                .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
-                .foregroundStyle(.secondary)
-                .help(t.checkForUpdatesButton)
-        case .failed:
-            Button(t.updateFailedShort) { updates.checkNow() }
-                .buttonStyle(.link)
-                .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
-                .help(t.checkForUpdatesButton)
-        case .idle:
-            Button(t.checkForUpdatesButton) { updates.checkNow() }
-                .buttonStyle(.link)
-                .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
         }
     }
 

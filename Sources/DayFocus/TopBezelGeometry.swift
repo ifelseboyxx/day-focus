@@ -18,7 +18,27 @@ struct DisplayBezelMetrics: Equatable {
     }
     var hasCameraHousing: Bool { stripMetrics.hasCameraHousing }
     var menuBarHeight: CGFloat { CGFloat(stripMetrics.menuBarHeight) }
-    var compactHeight: CGFloat { CGFloat(stripMetrics.compactHeight) }
+    var baseCompactHeight: CGFloat { CGFloat(stripMetrics.compactHeight) }
+
+    func underNotchBayHeight(widths: CollapsedSideWidths = CollapsedSideWidths()) -> CGFloat {
+        CGFloat(
+            stripMetrics.underNotchBayHeight(
+                focusLabelWidth: Double(widths.focusLabelWidth),
+                reminderLabelWidth: Double(widths.reminderLabelWidth),
+                reminderTimeWidth: Double(widths.reminderTimeWidth)
+            )
+        )
+    }
+
+    func compactHeight(widths: CollapsedSideWidths = CollapsedSideWidths()) -> CGFloat {
+        CGFloat(
+            stripMetrics.compactHeight(
+                focusLabelWidth: Double(widths.focusLabelWidth),
+                reminderLabelWidth: Double(widths.reminderLabelWidth),
+                reminderTimeWidth: Double(widths.reminderTimeWidth)
+            )
+        )
+    }
 
     func collapsedEars(widths: CollapsedSideWidths = CollapsedSideWidths()) -> BezelCollapsedEars {
         stripMetrics.collapsedEarWidths(
@@ -98,7 +118,7 @@ extension NSScreen {
               let rightArea = auxiliaryTopRightArea else {
             return .zero
         }
-        let width = frame.width - leftArea.width - rightArea.width
+        let width = rightArea.minX - leftArea.maxX
         guard width > 0, width < frame.width else { return .zero }
         return NSSize(width: width, height: safeAreaInsets.top)
     }
@@ -112,7 +132,8 @@ extension NSScreen {
             cameraHousingSize: BezelSize(width: measured.width, height: measured.height),
             hasCameraHousing: hasNotch,
             auxiliaryLeftWidth: auxiliaryTopLeftArea.map { Double($0.width) },
-            auxiliaryRightWidth: auxiliaryTopRightArea.map { Double($0.width) }
+            auxiliaryRightWidth: auxiliaryTopRightArea.map { Double($0.width) },
+            notchMinX: hasNotch ? auxiliaryTopLeftArea.map { Double($0.maxX) } : nil
         )
         return DisplayBezelMetrics(stripMetrics: strip)
     }

@@ -8,7 +8,7 @@ dir=${1:-${0:A:h:h}/Sources/DayFocus}
 find "$dir" -name '*.swift' \
   -not -name 'DrawerTheme.swift' \
   -not -name 'Grid.swift' \
-  -not -name 'StatusDotPalette.swift' \
+  -not -name 'MenuBarIcon.swift' \
   -not -name 'DrawerSilhouetteShape.swift' \
   -not -name 'TopBezelGeometry.swift' \
   -print0 | xargs -0 perl -ne '

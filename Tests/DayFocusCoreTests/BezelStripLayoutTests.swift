@@ -20,48 +20,73 @@ struct BezelStripMetricsTests {
         hasCameraHousing: false
     )
 
-    @Test("notched idle strip keeps right wing flush against physical notch")
-    func notchedIdleKeepsRightEdgeFlush() {
-        let notchRight = Self.notchedMetrics.screenFrame.midX + Self.notchedMetrics.cameraHousingSize.width / 2
+    @Test("notched idle strip sits strictly inside physical notch with zero horizontal wings")
+    func notchedIdleKeepsZeroHorizontalWings() {
         let notchLeft = Self.notchedMetrics.screenFrame.midX - Self.notchedMetrics.cameraHousingSize.width / 2
+        let notchRight = Self.notchedMetrics.screenFrame.midX + Self.notchedMetrics.cameraHousingSize.width / 2
         let frame = Self.notchedMetrics.compactFrame()
         let ears = Self.notchedMetrics.collapsedEarWidths()
 
-        #expect(ears.trailing == BezelStripMetrics.notchTrailingEarWidth)
-        #expect(ears.leading == BezelStripMetrics.minNotchLeadingEar)
-        #expect(frame.maxX - BezelStripMetrics.notchTrailingEarWidth == notchRight)
-        #expect(frame.x == notchLeft - BezelStripMetrics.minNotchLeadingEar)
-        #expect(frame.width == 236)
+        #expect(ears.leading == 0)
+        #expect(ears.trailing == 0)
+        #expect(frame.x == notchLeft)
+        #expect(frame.maxX == notchRight)
+        #expect(frame.width == Self.notchedMetrics.cameraHousingSize.width)
+        #expect(frame.height == Self.notchedMetrics.compactHeight)
     }
 
-    @Test("notched focus and reminder labels expand leftward without widening right wing")
-    func notchedFocusExpandsLeftwardOnly() {
+    @Test("notched focus and reminder labels expand downward under the notch without horizontal protrusion")
+    func notchedFocusExpandsDownwardOnly() {
+        let notchLeft = Self.notchedMetrics.screenFrame.midX - Self.notchedMetrics.cameraHousingSize.width / 2
         let notchRight = Self.notchedMetrics.screenFrame.midX + Self.notchedMetrics.cameraHousingSize.width / 2
 
         let focusedFrame = Self.notchedMetrics.compactFrame(focusLabelWidth: 92)
         let focusedEars = Self.notchedMetrics.collapsedEarWidths(focusLabelWidth: 92)
-        #expect(focusedEars.trailing == BezelStripMetrics.notchTrailingEarWidth)
-        #expect(focusedEars.leading == 144)
-        #expect(focusedFrame.maxX - BezelStripMetrics.notchTrailingEarWidth == notchRight)
+        #expect(focusedEars.leading == 0)
+        #expect(focusedEars.trailing == 0)
+        #expect(focusedFrame.x == notchLeft)
+        #expect(focusedFrame.maxX == notchRight)
+        #expect(focusedFrame.height == Self.notchedMetrics.compactHeight + BezelStripMetrics.notchUnderBayHeight)
 
         let reminderFrame = Self.notchedMetrics.compactFrame(reminderLabelWidth: 80, reminderTimeWidth: 34)
         let reminderEars = Self.notchedMetrics.collapsedEarWidths(reminderLabelWidth: 80, reminderTimeWidth: 34)
-        #expect(reminderEars.trailing == BezelStripMetrics.notchTrailingEarWidth)
-        #expect(reminderFrame.maxX - BezelStripMetrics.notchTrailingEarWidth == notchRight)
+        #expect(reminderEars.leading == 0)
+        #expect(reminderEars.trailing == 0)
+        #expect(reminderFrame.x == notchLeft)
+        #expect(reminderFrame.maxX == notchRight)
+        #expect(reminderFrame.height == Self.notchedMetrics.compactHeight + BezelStripMetrics.notchUnderBayHeight)
     }
 
-    @Test("notched pop canvas anchors right edge so alerts never slide over status bar")
-    func reminderPopCanvasAnchorsRightEdgeOnNotchDisplay() {
-        let compact = Self.notchedMetrics.compactFrame()
-        let popped = Self.notchedMetrics.reminderPopCanvasFrame(compactFrame: compact, extraWidth: 28, extraHeight: 14)
+    @Test("notched metrics anchor to explicit notchMinX even when auxiliary areas are asymmetric")
+    func notchedAnchorsToExplicitNotchMinX() {
+        let asymmetric = BezelStripMetrics(
+            screenFrame: BezelRect(x: 0, y: 0, width: 1512, height: 982),
+            visibleFrame: BezelRect(x: 0, y: 0, width: 1512, height: 944),
+            cameraHousingSize: BezelSize(width: 186, height: 37),
+            hasCameraHousing: true,
+            auxiliaryLeftWidth: 660,
+            auxiliaryRightWidth: 666,
+            notchMinX: 660
+        )
+        let frame = asymmetric.compactFrame(focusLabelWidth: 84)
+        #expect(frame.x == 660)
+        #expect(frame.maxX == 846)
+        #expect(frame.height == asymmetric.compactHeight + BezelStripMetrics.notchUnderBayHeight)
+    }
 
+    @Test("notched pop canvas expands downward only so alerts never cover app menus or status items")
+    func reminderPopCanvasExpandsDownwardOnlyOnNotchDisplay() {
+        let compact = Self.notchedMetrics.compactFrame(reminderLabelWidth: 80, reminderTimeWidth: 34)
+        let popped = Self.notchedMetrics.reminderPopCanvasFrame(compactFrame: compact, extraWidth: 28, extraHeight: 12)
+
+        #expect(popped.x == compact.x)
         #expect(popped.maxX == compact.maxX)
-        #expect(popped.x == compact.x - 28)
-        #expect(popped.height == compact.height + 14)
+        #expect(popped.width == compact.width)
+        #expect(popped.height == compact.height + 12)
     }
 
-    @Test("hover trigger rect matches compact right boundary so adjacent tray icons stay safe")
-    func hoverTriggerDoesNotExtendIntoRightTrayIcons() {
+    @Test("hover trigger rect strictly matches physical notch horizontal bounds")
+    func hoverTriggerStaysInsidePhysicalNotchBounds() {
         let compact = Self.notchedMetrics.compactFrame()
         let trigger = Self.notchedMetrics.hoverTriggerRect()
 

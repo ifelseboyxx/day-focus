@@ -6,6 +6,7 @@ struct InboxDrawerView: View {
     @Bindable var store: DumpStore
     @Bindable var uiState: DrawerUIState
     @Environment(\.accessibilityReduceMotion) var reduceMotion
+    @Environment(\.colorScheme) var colorScheme
 
     let drawerWidth: CGFloat
     let earWidth: CGFloat
@@ -49,16 +50,18 @@ struct InboxDrawerView: View {
     @State var showCompletedInbox: Bool = false
     /// Just-checked todos that stay on screen briefly so the check is seen before they hide.
     @State var lingeringDoneInboxIDs: Set<UUID> = []
+    @State var lingeringHideTasks: [UUID: Task<Void, Never>] = [:]
     @State var pendingDeleteResetTask: Task<Void, Never>? = nil
+    @State var reminderFocusTask: Task<Void, Never>? = nil
     @State var lastAppendedInboxID: UUID? = nil
 
-    enum ReminderEditTarget: Equatable {
+    enum ReminderEditTarget: Equatable, Hashable {
         case big3(UUID)
         case inbox(UUID)
+        case capture
+        case newBig3
     }
     @State var editingReminder: ReminderEditTarget? = nil
-    @State var reminderInputText: String = ""
-    @State var reminderInputInvalid: Bool = false
 
     enum MentionContext: Equatable {
         case capture
@@ -68,8 +71,6 @@ struct InboxDrawerView: View {
     }
     @State var pendingCaptureReminder: ReminderTime? = nil
     @State var pendingBig3Reminder: ReminderTime? = nil
-    @State var manualCaptureMentionOpen: Bool = false
-    @State var manualBig3MentionOpen: Bool = false
     @State var dismissedCaptureMentionText: String? = nil
     @State var dismissedBig3MentionText: String? = nil
     @State var dismissedEditMentionText: String? = nil
@@ -105,6 +106,22 @@ struct InboxDrawerView: View {
 
     var t: L10n { store.l10n }
 
+    /// Keeps the collapsed strip obsidian on built-in MacBook notch displays so it stays continuous
+    /// with the black hardware housing, while expanded drawers and external displays follow light/dark.
+    var isLightDrawer: Bool {
+        guard colorScheme == .light else { return false }
+        return uiState.isExpanded || !uiState.hasCameraHousing
+    }
+
+    var palette: DrawerPalette {
+        let forceObsidian = !uiState.isExpanded && uiState.hasCameraHousing
+        return DrawerTheme.palette(
+            for: store.settings.theme,
+            isLight: isLightDrawer,
+            forceObsidianShell: forceObsidian
+        )
+    }
+
     func motion(_ animation: Animation) -> Animation {
         DrawerTheme.Motion.resolved(animation, reduceMotion: reduceMotion)
     }
@@ -117,6 +134,8 @@ struct InboxDrawerView: View {
     var body: some View {
         let base = VStack(spacing: 0) {
             morphingShell
+                .tint(palette.accent)
+                .environment(\.drawerPalette, palette)
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -144,16 +163,12 @@ struct InboxDrawerView: View {
             .onChange(of: editingInboxText) { _, newValue in
                 handleEditMentionTextChange(newValue)
             }
-            .onChange(of: manualCaptureMentionOpen) { _, _ in
-                resetMentionSelectionAndSync()
-            }
-            .onChange(of: manualBig3MentionOpen) { _, _ in
-                resetMentionSelectionAndSync()
-            }
             .onChange(of: isTodoMode) { _, _ in
                 if !effectiveTodoMode {
-                    manualCaptureMentionOpen = false
                     pendingCaptureReminder = nil
+                    if editingReminder == .capture {
+                        editingReminder = nil
+                    }
                 }
                 syncMentionUIState()
             }
@@ -170,7 +185,17 @@ struct InboxDrawerView: View {
             .onChange(of: uiState.reminderMentionDismissTrigger) { _, _ in
                 dismissActiveMention()
             }
-            .onChange(of: isAddingBig3Inline) { _, _ in syncEditingInlineFlag() }
+            .onChange(of: isAddingBig3Inline) { _, adding in
+                if !adding && editingReminder == .newBig3 {
+                    reminderFocusTask?.cancel()
+                    reminderFocusTask = nil
+                    editingReminder = nil
+                    if focusTarget == .newBig3 || focusTarget == .reminderInput {
+                        focusTarget = .capture
+                    }
+                }
+                syncEditingInlineFlag()
+            }
             .onChange(of: editingBig3ID) { _, _ in syncEditingInlineFlag() }
             .onChange(of: editingInboxID) { _, _ in syncEditingInlineFlag() }
             .onChange(of: editingReminder) { _, _ in syncEditingInlineFlag() }
@@ -193,9 +218,12 @@ struct InboxDrawerView: View {
             .onChange(of: activeFilter) { _, _ in
                 handleActiveFilterChange()
             }
-            .onChange(of: uiState.showArchiveView) { _, _ in
+            .onChange(of: uiState.showArchiveView) { _, showingArchive in
                 disarmDelete()
                 store.clearTransientMessage()
+                if !showingArchive {
+                    syncedArchiveItemIDs.removeAll()
+                }
             }
             .onChange(of: uiState.focusCaptureTrigger) { _, _ in
                 focusTarget = .capture
@@ -204,9 +232,7 @@ struct InboxDrawerView: View {
                 toggleCaptureModeFromShortcut()
             }
             .onChange(of: uiState.toggleShowCompletedTrigger) { _, _ in
-                withAnimation(motion(DrawerTheme.Motion.slowEase)) {
-                    showCompletedInbox.toggle()
-                }
+                showCompletedInbox.toggle()
             }
             .onChange(of: uiState.cycleInboxFilterTrigger.token) { _, _ in
                 cycleInboxFilterFromShortcut()
@@ -227,6 +253,11 @@ struct InboxDrawerView: View {
             .onChange(of: uiState.isExpanded) { _, expanded in
                 handleExpandedChange(expanded)
             }
+            .onChange(of: uiState.openReminderEditorTrigger) { _, _ in
+                if let todo = store.document.inbox.first(where: { $0.kind == .todo && !$0.isDone }) {
+                    toggleReminderEditor(for: .inbox(todo.id), currentTime: todo.reminderTime)
+                }
+            }
     }
 
     private func cycleInboxFilterFromShortcut() {
@@ -234,8 +265,6 @@ struct InboxDrawerView: View {
         guard let idx = cases.firstIndex(of: activeFilter) else { return }
         let delta = uiState.cycleInboxFilterTrigger.delta
         let nextIdx = (idx + delta + cases.count) % cases.count
-        withAnimation(motion(DrawerTheme.Motion.quickEase)) {
-            activeFilter = cases[nextIdx]
-        }
+        activeFilter = cases[nextIdx]
     }
 }

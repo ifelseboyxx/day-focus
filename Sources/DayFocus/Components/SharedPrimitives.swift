@@ -37,6 +37,21 @@ enum ReminderMentionHelper {
     }
 }
 
+struct TactilePressButtonStyle: ButtonStyle {
+    var pressedScale: CGFloat = 0.96
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(reduceMotion ? 1.0 : (configuration.isPressed ? pressedScale : 1.0))
+            .opacity(configuration.isPressed ? 0.88 : 1.0)
+            .animation(
+                reduceMotion ? nil : .easeOut(duration: 0.10),
+                value: configuration.isPressed
+            )
+    }
+}
+
 struct CompletionCheckboxView: View {
     let isDone: Bool
     let isFocused: Bool
@@ -44,55 +59,43 @@ struct CompletionCheckboxView: View {
     let size: CGFloat
     let accessibilityLabel: String
     let action: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isPressed = false
+    @Environment(\.drawerPalette) private var palette
 
     private var strokeColor: Color {
-        if isDue { return DrawerTheme.Colors.alertRed }
-        if isFocused { return DrawerTheme.Colors.accentViolet }
-        return Color.white.opacity(0.40)
+        if isDue { return palette.alertRed }
+        if isFocused { return palette.accent }
+        return palette.checkboxStroke
     }
 
     var body: some View {
-        Button {
-            if !reduceMotion {
-                withAnimation(DrawerTheme.Motion.snappySpring) { isPressed = true }
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(160))
-                    isPressed = false
-                }
-            }
-            action()
-        } label: {
+        Button(action: action) {
             ZStack {
                 if isDone {
                     Circle()
-                        .fill(DrawerTheme.Colors.doneViolet)
+                        .fill(palette.doneAccent)
                         .frame(width: size, height: size)
                     Image(systemName: "checkmark")
                         .font(.system(size: max(9, size * 0.56), weight: .bold))
-                        .foregroundStyle(DrawerTheme.Colors.checkmarkForeground)
+                        .foregroundStyle(palette.checkmarkForeground)
                 } else {
                     Circle()
                         .strokeBorder(strokeColor, lineWidth: (isFocused || isDue) ? 1.5 : 1.2)
                         .frame(width: size, height: size)
                     if isDue {
                         Circle()
-                            .fill(DrawerTheme.Colors.alertRed.opacity(0.24))
+                            .fill(palette.alertRed.opacity(0.20))
                             .frame(width: size, height: size)
                     } else if isFocused {
                         Circle()
-                            .fill(DrawerTheme.Colors.accentViolet.opacity(0.20))
+                            .fill(palette.accent.opacity(0.18))
                             .frame(width: size, height: size)
                     }
                 }
             }
-            .scaleEffect(reduceMotion ? 1.0 : (isPressed ? 0.84 : 1.0))
             .frame(width: size + 8, height: size + 8)
             .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePressButtonStyle(pressedScale: 0.88))
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(.isButton)
     }
@@ -111,6 +114,12 @@ struct ReminderMentionMenuView: View {
     let onPick: (ReminderSuggestion) -> Void
     var onDismiss: (() -> Void)? = nil
 
+    @Environment(\.drawerPalette) private var palette
+
+    private var accentColor: Color {
+        palette.accent
+    }
+
     var body: some View {
         let clampedSelected = min(max(0, selectedIndex), max(0, suggestions.count - 1))
         let columns = [
@@ -127,30 +136,28 @@ struct ReminderMentionMenuView: View {
                 }
             }
         }
-        .modifier(MentionContainerStyle(style: style))
+        .modifier(MentionContainerStyle(style: style, palette: palette))
     }
 
     private var headerRow: some View {
-        let accent = style == .darkObsidian
-            ? DrawerTheme.Colors.alertRed.opacity(0.9)
-            : DrawerTheme.Colors.settingsAlertRed
+        let accent = accentColor.opacity(style == .darkObsidian ? 0.92 : 1.0)
         return HStack(spacing: Space.xs) {
             Image(systemName: "alarm.fill")
                 .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                 .foregroundStyle(accent)
             Text(t.reminderMentionHeader)
                 .font(.system(size: DrawerTheme.Typography.stripSize, weight: .semibold))
-                .foregroundStyle(style == .darkObsidian ? Color.white.opacity(0.84) : .primary)
+                .foregroundStyle(style == .darkObsidian ? palette.textBody : .primary)
             Spacer(minLength: Space.md)
             Text(t.reminderMentionNavHint)
                 .font(.system(size: DrawerTheme.Typography.pillSize))
-                .foregroundStyle(style == .darkObsidian ? Color.white.opacity(0.42) : .secondary)
+                .foregroundStyle(style == .darkObsidian ? palette.textDim : .secondary)
                 .lineLimit(1)
             if let onDismiss {
                 Button(action: onDismiss) {
                     Image(systemName: "xmark")
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(0.48))
+                        .foregroundStyle(palette.textMuted)
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
@@ -166,10 +173,10 @@ struct ReminderMentionMenuView: View {
         case .nextHour: t.reminderNextHourTag
         case .exact: nil
         }
-        let accent = style == .darkObsidian ? DrawerTheme.Colors.alertRed : DrawerTheme.Colors.settingsAlertRed
-        let defaultText = style == .darkObsidian ? Color.white.opacity(0.92) : Color.primary
-        let unselectedFill = style == .darkObsidian ? Color.white.opacity(0.06) : Color.primary.opacity(0.05)
-        let unselectedBorder = style == .darkObsidian ? Color.white.opacity(0.08) : Color.primary.opacity(0.07)
+        let accent = accentColor
+        let defaultText = style == .darkObsidian ? palette.textPrimary : Color.primary
+        let unselectedFill = style == .darkObsidian ? palette.surfaceQuickButton : Color.primary.opacity(0.05)
+        let unselectedBorder = style == .darkObsidian ? palette.borderCard : Color.primary.opacity(0.07)
 
         return Button {
             onPick(suggestion)
@@ -184,7 +191,7 @@ struct ReminderMentionMenuView: View {
                     Text(tagText)
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(isSelected ? accent.opacity(0.85) : (style == .darkObsidian ? Color.white.opacity(0.46) : .secondary))
+                        .foregroundStyle(isSelected ? accent.opacity(0.85) : (style == .darkObsidian ? palette.textMuted : .secondary))
                 }
             }
             .padding(.horizontal, Space.sm)
@@ -205,6 +212,7 @@ struct ReminderMentionMenuView: View {
 
 private struct MentionContainerStyle: ViewModifier {
     let style: MentionMenuStyle
+    let palette: DrawerPalette
 
     func body(content: Content) -> some View {
         switch style {
@@ -214,10 +222,10 @@ private struct MentionContainerStyle: ViewModifier {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                        .fill(DrawerTheme.Colors.mentionPopupSurface)
+                        .fill(palette.mentionPopupSurface)
                         .overlay(
                             RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                                .strokeBorder(DrawerTheme.Colors.alertRed.opacity(0.24), lineWidth: 0.7)
+                                .strokeBorder(palette.accent.opacity(0.28), lineWidth: 0.7)
                         )
                 )
         case .nativeAdaptive:

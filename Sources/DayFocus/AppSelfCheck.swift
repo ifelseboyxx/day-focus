@@ -41,6 +41,10 @@ enum AppSelfCheck {
         "eye",
         "eye.slash",
         "folder",
+        "externaldrive",
+        "paintpalette",
+        "checklist",
+        "keyboard",
         "exclamationmark.triangle.fill",
         "trash"
     ]
@@ -48,7 +52,9 @@ enum AppSelfCheck {
     static func run(
         store: DumpStore,
         panelController: DrawerPanelController,
-        openSettings: @escaping @MainActor (SettingsTab) -> NSWindow?
+        openSettings: @escaping @MainActor (SettingsTab) -> NSWindow?,
+        openAbout: @escaping @MainActor () -> NSWindow?,
+        syncTheme: @escaping @MainActor () -> Void
     ) {
         setvbuf(stdout, nil, _IOLBF, 0)
 
@@ -153,6 +159,38 @@ enum AppSelfCheck {
             settingsWindow?.close()
             record("settings-tabs", tabsOK)
 
+            let previousTheme = store.settings.theme
+            let aboutFirst = openAbout()
+            try? await Task.sleep(for: .milliseconds(120))
+            let aboutIDOK = aboutFirst?.identifier == AboutPanel.windowIdentifier && aboutFirst !== panel
+            store.settings.theme = .forestSage
+            syncTheme()
+            var liveLinkGreenOK = false
+            if let textView = aboutFirst?.contentView.flatMap(findFirstTextView(in:)),
+               let linkColor = textView.linkTextAttributes?[.foregroundColor] as? NSColor {
+                NSAppearance(named: .aqua)?.performAsCurrentDrawingAppearance {
+                    if let srgb = linkColor.usingColorSpace(.sRGB) {
+                        liveLinkGreenOK = srgb.greenComponent > 0.45 && srgb.redComponent < 0.15
+                    }
+                }
+            }
+            let aboutReopened = openAbout()
+            try? await Task.sleep(for: .milliseconds(120))
+            let visibleAboutCount = NSApp.windows.filter {
+                $0.identifier == AboutPanel.windowIdentifier && $0.isVisible
+            }.count
+            let reopenOK = aboutReopened?.identifier == AboutPanel.windowIdentifier
+                && aboutReopened?.isVisible == true
+                && visibleAboutCount == 1
+            aboutReopened?.close()
+            store.settings.theme = previousTheme
+            syncTheme()
+            record(
+                "about-panel-id-and-live-theme",
+                aboutIDOK && liveLinkGreenOK && reopenOK,
+                detail: "id=\(aboutIDOK) liveGreen=\(liveLinkGreenOK) reopen=\(reopenOK) visible=\(visibleAboutCount)"
+            )
+
             panelController.collapse()
             try? await Task.sleep(for: .milliseconds(550))
             record("collapse-and-smoke", !panelController.uiState.isExpanded)
@@ -176,6 +214,18 @@ enum AppSelfCheck {
         }
         walk(NSApp.mainMenu)
         return keys
+    }
+
+    private static func findFirstTextView(in view: NSView) -> NSTextView? {
+        if let textView = view as? NSTextView {
+            return textView
+        }
+        for child in view.subviews {
+            if let found = findFirstTextView(in: child) {
+                return found
+            }
+        }
+        return nil
     }
 
     private static func sendKey(

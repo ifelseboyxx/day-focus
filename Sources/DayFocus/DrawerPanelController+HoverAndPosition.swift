@@ -79,7 +79,9 @@ extension DrawerPanelController {
         uiState.compactLeadingEar = CGFloat(ears.leading)
         uiState.compactTrailingEar = CGFloat(ears.trailing)
         uiState.compactWidth = metrics.compactWidth(widths: widths)
-        uiState.compactHeight = metrics.compactHeight
+        uiState.cameraHousingHeight = metrics.baseCompactHeight
+        uiState.underNotchBayHeight = metrics.underNotchBayHeight(widths: widths)
+        uiState.compactHeight = metrics.compactHeight(widths: widths)
         uiState.hasCameraHousing = metrics.hasCameraHousing
         uiState.cameraHousingWidth = metrics.hasCameraHousing ? metrics.cameraHousingSize.width : 0
     }
@@ -97,11 +99,15 @@ extension DrawerPanelController {
         uiState.compactLeadingEar = CGFloat(ears.leading)
         uiState.compactTrailingEar = CGFloat(ears.trailing)
         uiState.compactWidth = metrics.compactWidth(widths: widths)
+        uiState.cameraHousingHeight = metrics.baseCompactHeight
+        uiState.underNotchBayHeight = metrics.underNotchBayHeight(widths: widths)
+        uiState.compactHeight = metrics.compactHeight(widths: widths)
         uiState.collapsedHorizontalOffset = 0
         let frame = metrics.compactFrame(widths: widths)
         panel.pinnedTargetFrame = frame
         panel.setFrame(frame, display: true)
         panel.allowsKeyActivation = false
+        panel.ignoresMouseEvents = false
         panel.orderFrontRegardless()
         syncMouseMoveMonitorState()
     }
@@ -294,8 +300,11 @@ extension DrawerPanelController {
 
     func windowDidResignKey(_ notification: Notification) {
         if uiState.isExpanded && !uiState.isPinned && !uiState.isDraggingItem {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
-                guard let self, self.uiState.isExpanded, !self.uiState.isPinned, !self.uiState.isDraggingItem else { return }
+            resignCollapseTask?.cancel()
+            resignCollapseTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(80))
+                guard let self, !Task.isCancelled,
+                      self.uiState.isExpanded, !self.uiState.isPinned, !self.uiState.isDraggingItem else { return }
                 if !self.panel.isKeyWindow {
                     self.collapse()
                 }

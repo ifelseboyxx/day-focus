@@ -21,13 +21,13 @@ extension InboxDrawerView {
                 VStack(spacing: Space.sm) {
                     Image(systemName: "tray")
                         .font(.system(size: 20))
-                        .foregroundStyle(Color.white.opacity(0.24))
+                        .foregroundStyle(palette.textFaint)
                     Text(t.noArchiveTitle)
                         .font(.system(size: DrawerTheme.Typography.compactBodySize, weight: .medium))
-                        .foregroundStyle(Color.white.opacity(0.48))
+                        .foregroundStyle(palette.textMuted)
                     Text(t.noArchiveDetail)
                         .font(.system(size: DrawerTheme.Typography.stripSize))
-                        .foregroundStyle(DrawerTheme.Colors.textPlaceholder)
+                        .foregroundStyle(palette.textPlaceholder)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
@@ -62,16 +62,18 @@ extension InboxDrawerView {
                     Text(archive.dateKey)
                         .font(.system(size: 12, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.92))
+                        .foregroundStyle(palette.accent.opacity(0.94))
 
                     if !archive.big3.isEmpty {
-                        Text("BIG 3 · \(archive.completedBig3Count)/\(archive.big3.count)")
+                        Text(t.archiveFocusSummary(done: archive.completedBig3Count, total: archive.big3.count))
                             .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
                             .monospacedDigit()
-                            .foregroundStyle(DrawerTheme.Colors.textMuted)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
+                            .foregroundStyle(palette.textMuted)
                             .padding(.horizontal, Space.sm)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.white.opacity(0.06)))
+                            .frame(minHeight: Space.xl)
+                            .background(Capsule().fill(palette.surfaceQuickButton))
                     }
 
                     Spacer()
@@ -79,18 +81,20 @@ extension InboxDrawerView {
                     Text(t.itemCount(totalItems))
                         .font(.system(size: 10.5))
                         .monospacedDigit()
-                        .foregroundStyle(DrawerTheme.Colors.textDim)
+                        .foregroundStyle(palette.textDim)
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: DrawerTheme.Typography.microSize, weight: .semibold))
-                        .foregroundStyle(Color.white.opacity(isHovered ? 0.65 : 0.28))
+                        .foregroundStyle(isHovered ? palette.textSecondary : palette.textFaint)
                 }
 
                 if let preview = archive.big3.first?.text ?? archive.inbox.first?.text {
                     Text(preview)
                         .font(DrawerTheme.Typography.caption)
-                        .foregroundStyle(Color.white.opacity(0.54))
+                        .foregroundStyle(palette.textMuted)
                         .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(preview.count > 60 ? preview : "")
                 }
             }
             .padding(.horizontal, Space.md)
@@ -98,10 +102,10 @@ extension InboxDrawerView {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .fill(Color.white.opacity(isHovered ? DrawerTheme.Colors.surfaceChipOpacity : DrawerTheme.Colors.surfaceSubtleOpacity))
+                    .fill(isHovered ? palette.surfaceCardHover : palette.surfaceCard)
                     .overlay(
                         RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            .strokeBorder(Color.white.opacity(isHovered ? 0.12 : 0.06), lineWidth: 0.5)
+                            .strokeBorder(isHovered ? palette.borderHover : palette.borderCard, lineWidth: 0.6)
                     )
             )
             .contentShape(Rectangle())
@@ -121,13 +125,13 @@ extension InboxDrawerView {
                 Text(archive.dateKey)
                     .font(.system(size: DrawerTheme.Typography.compactBodySize, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(DrawerTheme.Colors.accentViolet)
+                    .foregroundStyle(palette.accent)
 
                 if !archive.big3.isEmpty {
-                    Text("BIG 3 · \(archive.completedBig3Count)/\(archive.big3.count)")
+                    Text(t.archiveFocusSummary(done: archive.completedBig3Count, total: archive.big3.count))
                         .font(.system(size: 10.5, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(DrawerTheme.Colors.textMuted)
+                        .foregroundStyle(palette.textMuted)
                 }
 
                 Spacer()
@@ -140,7 +144,7 @@ extension InboxDrawerView {
                 } label: {
                     Image(systemName: "arrow.up.forward.square")
                         .font(.system(size: DrawerTheme.Typography.stripSize))
-                        .foregroundStyle(DrawerTheme.Colors.textMuted)
+                        .foregroundStyle(palette.textMuted)
                         .frame(width: Space.xl, height: Space.xl)
                         .contentShape(Rectangle())
                 }
@@ -156,10 +160,10 @@ extension InboxDrawerView {
                 VStack(alignment: .leading, spacing: Space.md) {
                     if !archive.big3.isEmpty {
                         VStack(alignment: .leading, spacing: Space.xs) {
-                            Text("BIG 3")
+                            Text(t.focusSectionTitle)
                                 .font(.system(size: DrawerTheme.Typography.microSize, weight: .semibold))
                                 .tracking(1.0)
-                                .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.8))
+                                .foregroundStyle(palette.accent.opacity(0.85))
 
                             ForEach(archive.big3) { item in
                                 archiveBig3Row(item)
@@ -171,7 +175,7 @@ extension InboxDrawerView {
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(t.sectionTasks)
                                 .font(DrawerTheme.Typography.sectionLabel)
-                                .foregroundStyle(DrawerTheme.Colors.textMuted)
+                                .foregroundStyle(palette.textMuted)
 
                             ForEach(tasks) { item in
                                 archiveInboxRow(item)
@@ -183,7 +187,7 @@ extension InboxDrawerView {
                         VStack(alignment: .leading, spacing: Space.xs) {
                             Text(t.sectionNotes)
                                 .font(DrawerTheme.Typography.sectionLabel)
-                                .foregroundStyle(DrawerTheme.Colors.textMuted)
+                                .foregroundStyle(palette.textMuted)
 
                             ForEach(notes) { item in
                                 archiveInboxRow(item)
@@ -202,17 +206,20 @@ extension InboxDrawerView {
         let isHovered = hoveringArchiveItemID == item.id
         let isSynced = syncedArchiveItemIDs.contains(item.id)
 
-        return HStack(spacing: Space.sm) {
+        return HStack(alignment: .center, spacing: Space.sm) {
             Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                 .font(.system(size: 12))
-                .foregroundStyle(item.isDone ? DrawerTheme.Colors.doneViolet : DrawerTheme.Colors.accentViolet.opacity(0.6))
+                .foregroundStyle(item.isDone ? palette.doneAccent : palette.accent.opacity(0.68))
+                .frame(width: Space.lg, height: Space.xl)
 
             Text(item.text)
                 .font(DrawerTheme.Typography.compactBody)
-                .foregroundStyle(Color.white.opacity(item.isDone ? 0.5 : 0.9))
-                .strikethrough(item.isDone, color: Color.white.opacity(0.3))
+                .foregroundStyle(item.isDone ? palette.textDim : palette.textPrimary)
+                .strikethrough(item.isDone, color: palette.strikethrough)
                 .lineLimit(3)
+                .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .help(item.text.count > 60 ? item.text : "")
 
             if isSynced {
                 archiveSyncedBadge
@@ -226,10 +233,12 @@ extension InboxDrawerView {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(DrawerTheme.Colors.accentViolet)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(palette.accent)
                         .padding(.horizontal, Space.sm)
-                        .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentViolet.opacity(0.14)))
+                        .frame(minHeight: Space.xl)
+                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.accent.opacity(0.14)))
                     }
 
                     Button(t.syncToToday) {
@@ -239,10 +248,12 @@ extension InboxDrawerView {
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                    .foregroundStyle(Color.white.opacity(0.8))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(palette.textBody)
                     .padding(.horizontal, Space.sm)
-                    .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(Color.white.opacity(DrawerTheme.Colors.surfaceFilterSelectedOpacity)))
+                    .frame(minHeight: Space.xl)
+                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.surfaceFilterSelected))
                 }
             }
         }
@@ -250,10 +261,38 @@ extension InboxDrawerView {
         .padding(.vertical, Space.sm)
         .background(
             RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(Color.white.opacity(isHovered ? DrawerTheme.Colors.surfaceCardHoverOpacity : DrawerTheme.Colors.surfaceSubtleOpacity))
+                .fill(isHovered ? palette.surfaceCardHover : palette.surfaceCard)
         )
         .onHover { hovering in
             hoveringArchiveItemID = hovering ? item.id : (hoveringArchiveItemID == item.id ? nil : hoveringArchiveItemID)
+        }
+        .contextMenu {
+            if !isSynced {
+                if store.canAddBig3 {
+                    Button(t.syncToBig3) {
+                        if store.syncArchivedBig3ToToday(item, preferBig3: true) {
+                            syncedArchiveItemIDs.insert(item.id)
+                        }
+                    }
+                }
+                Button(t.syncToToday) {
+                    if store.syncArchivedBig3ToToday(item, preferBig3: false) {
+                        syncedArchiveItemIDs.insert(item.id)
+                    }
+                }
+            }
+        }
+        .accessibilityAction(named: Text(t.syncToToday)) {
+            guard !isSynced else { return }
+            if store.syncArchivedBig3ToToday(item, preferBig3: false) {
+                syncedArchiveItemIDs.insert(item.id)
+            }
+        }
+        .accessibilityAction(named: Text(t.syncToBig3)) {
+            guard !isSynced, store.canAddBig3 else { return }
+            if store.syncArchivedBig3ToToday(item, preferBig3: true) {
+                syncedArchiveItemIDs.insert(item.id)
+            }
         }
     }
 
@@ -261,26 +300,28 @@ extension InboxDrawerView {
         let isHovered = hoveringArchiveItemID == item.id
         let isSynced = syncedArchiveItemIDs.contains(item.id)
 
-        return HStack(alignment: .top, spacing: Space.sm) {
+        return HStack(alignment: .center, spacing: Space.sm) {
             if item.kind == .todo {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: DrawerTheme.Typography.captionSize))
-                    .foregroundStyle(item.isDone ? DrawerTheme.Colors.doneViolet : Color.white.opacity(0.38))
-                    .padding(.top, 2)
+                    .foregroundStyle(item.isDone ? palette.doneAccent : palette.checkboxStroke)
+                    .frame(width: Space.lg, height: Space.xl)
             } else {
                 RoundedRectangle(cornerRadius: 2)
-                    .fill(DrawerTheme.Colors.noteSlate.opacity(0.65))
+                    .fill(palette.noteSlate.opacity(0.70))
                     .frame(width: 2, height: Space.md)
-                    .padding(.horizontal, Space.xs)
-                    .padding(.top, 2)
+                    .frame(width: Space.lg, height: Space.xl)
             }
 
             Text(item.text)
                 .font(DrawerTheme.Typography.compactBody)
-                .foregroundStyle(Color.white.opacity(item.isDone ? 0.45 : 0.84))
-                .strikethrough(item.isDone, color: DrawerTheme.Colors.textFaint)
+                .foregroundStyle(item.isDone ? palette.textDim : palette.textBody)
+                .strikethrough(item.isDone, color: palette.strikethrough)
                 .lineSpacing(2)
+                .lineLimit(4)
+                .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .help(item.text.count > 90 ? item.text : "")
 
             if isSynced {
                 archiveSyncedBadge
@@ -293,10 +334,12 @@ extension InboxDrawerView {
                     }
                     .buttonStyle(.plain)
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                    .foregroundStyle(DrawerTheme.Colors.textBody)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .foregroundStyle(palette.textBody)
                     .padding(.horizontal, Space.sm)
-                    .padding(.vertical, 2)
-                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(Color.white.opacity(0.11)))
+                    .frame(minHeight: Space.xl)
+                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.surfacePill))
 
                     if store.canAddBig3 {
                         Button(t.syncToBig3) {
@@ -306,10 +349,12 @@ extension InboxDrawerView {
                         }
                         .buttonStyle(.plain)
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(DrawerTheme.Colors.accentViolet)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(palette.accent)
                         .padding(.horizontal, Space.sm)
-                        .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.accentViolet.opacity(0.14)))
+                        .frame(minHeight: Space.xl)
+                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.accent.opacity(0.14)))
                     }
                 }
             }
@@ -318,19 +363,49 @@ extension InboxDrawerView {
         .padding(.vertical, Space.sm)
         .background(
             RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(Color.white.opacity(isHovered ? DrawerTheme.Colors.surfaceSubtleHoverOpacity : 0.0))
+                .fill(isHovered ? palette.surfaceSubtleHover : Color.clear)
         )
         .onHover { hovering in
             hoveringArchiveItemID = hovering ? item.id : (hoveringArchiveItemID == item.id ? nil : hoveringArchiveItemID)
+        }
+        .contextMenu {
+            if !isSynced {
+                Button(t.syncToToday) {
+                    if store.syncArchivedInboxItemToToday(item, toBig3: false) {
+                        syncedArchiveItemIDs.insert(item.id)
+                    }
+                }
+                if store.canAddBig3 {
+                    Button(t.syncToBig3) {
+                        if store.syncArchivedInboxItemToToday(item, toBig3: true) {
+                            syncedArchiveItemIDs.insert(item.id)
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityAction(named: Text(t.syncToToday)) {
+            guard !isSynced else { return }
+            if store.syncArchivedInboxItemToToday(item, toBig3: false) {
+                syncedArchiveItemIDs.insert(item.id)
+            }
+        }
+        .accessibilityAction(named: Text(t.syncToBig3)) {
+            guard !isSynced, store.canAddBig3 else { return }
+            if store.syncArchivedInboxItemToToday(item, toBig3: true) {
+                syncedArchiveItemIDs.insert(item.id)
+            }
         }
     }
 
     private var archiveSyncedBadge: some View {
         Text(t.syncedBadge)
             .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-            .foregroundStyle(DrawerTheme.Colors.doneViolet)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(palette.doneAccent)
             .padding(.horizontal, Space.sm)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(DrawerTheme.Colors.doneViolet.opacity(0.14)))
+            .frame(minHeight: Space.xl)
+            .background(Capsule().fill(palette.doneAccent.opacity(0.14)))
     }
 }

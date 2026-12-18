@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="DayFocus"
 EXEC_NAME="DayFocus"
 BUNDLE_ID="com.ifelseboyxx.dayfocus"
-VERSION="${DAY_FOCUS_VERSION:-1.0.1}"
+VERSION="${DAY_FOCUS_VERSION:-1.1.0}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_DIR="$DIST_DIR/${APP_NAME}.app"
 ICON_DIR="$ROOT_DIR/Icon/AppIcon.icon"
@@ -84,6 +84,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
     <true/>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Copyright © 2026 DayFocus Contributors</string>
 </dict>
 </plist>
 PLIST

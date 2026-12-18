@@ -40,15 +40,18 @@ final class DrawerUIState {
     var reminderMentionMoveTrigger: (direction: MentionNavDirection, token: Int) = (.right, 0)
     var reminderMentionConfirmTrigger: Int = 0
     var reminderMentionDismissTrigger: Int = 0
-    var compactLeadingEar: CGFloat = 44
-    var compactTrailingEar: CGFloat = 8
-    var compactWidth: CGFloat = 232
-    var compactHeight: CGFloat = 32
+    var compactLeadingEar: CGFloat = 0
+    var compactTrailingEar: CGFloat = 0
+    var compactWidth: CGFloat = 184
+    var compactHeight: CGFloat = 34
+    var cameraHousingHeight: CGFloat = 34
+    var underNotchBayHeight: CGFloat = 0
     var collapsedHorizontalOffset: CGFloat = 0
     var hasCameraHousing: Bool = true
-    var cameraHousingWidth: CGFloat = 180
+    var cameraHousingWidth: CGFloat = 184
     var isReminderPopped: Bool = false
     var reminderPopExtraWidth: CGFloat = 28
-    var reminderPopExtraHeight: CGFloat = 14
+    var reminderPopExtraHeight: CGFloat = 12
     var scrollToReminderTrigger: (id: UUID?, token: Int) = (nil, 0)
+    var openReminderEditorTrigger: Int = 0
 }

@@ -2,18 +2,24 @@ import SwiftUI
 import DayFocusCore
 
 extension InboxDrawerView {
+    func reminderDisplayLabel(_ time: ReminderTime) -> String {
+        time.displayLabel(relativeTo: store.document.activeDateKey, timeZone: store.activeTimeZone, l10n: t)
+    }
+
     func reminderSyntaxPreviewPill(_ time: ReminderTime) -> some View {
-        HStack(spacing: Space.xs) {
+        let label = reminderDisplayLabel(time)
+        return HStack(spacing: Space.xs) {
             Image(systemName: "alarm.fill")
                 .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-            Text(time.formatted)
+            Text(label)
                 .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                 .monospacedDigit()
+                .lineLimit(1)
         }
-        .foregroundStyle(DrawerTheme.Colors.alertRed.opacity(0.92))
+        .foregroundStyle(palette.accent.opacity(0.94))
         .padding(.horizontal, Space.sm)
-        .padding(.vertical, 2)
-        .background(Capsule().fill(DrawerTheme.Colors.alertRed.opacity(0.15)))
+        .frame(minHeight: Space.xl)
+        .background(Capsule().fill(palette.accent.opacity(palette.isLight ? 0.12 : 0.16)))
         .fixedSize()
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92)))
     }
@@ -23,25 +29,28 @@ extension InboxDrawerView {
         isDismissed: Bool,
         onTap: @escaping () -> Void
     ) -> some View {
-        Button(action: onTap) {
+        let label = reminderDisplayLabel(time)
+        return Button(action: onTap) {
             HStack(spacing: Space.xs) {
                 Image(systemName: isDismissed ? "bell.slash" : "clock")
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                Text(time.formatted)
+                Text(label)
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
                     .monospacedDigit()
+                    .lineLimit(1)
             }
-            .foregroundStyle(isDismissed ? DrawerTheme.Colors.textDim : DrawerTheme.Colors.alertRed.opacity(0.84))
+            .foregroundStyle(isDismissed ? palette.textDim : palette.accent.opacity(0.92))
             .padding(.horizontal, Space.sm)
-            .padding(.vertical, 2)
+            .frame(minHeight: Space.xl)
             .background(
                 Capsule()
-                    .fill(isDismissed ? Color.white.opacity(0.05) : DrawerTheme.Colors.alertRed.opacity(0.11))
+                    .fill(isDismissed ? palette.surfaceSubtle : palette.accent.opacity(palette.isLight ? 0.11 : 0.13))
             )
+            .fixedSize(horizontal: true, vertical: false)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TactilePressButtonStyle())
         .help(t.editReminderHelp)
-        .accessibilityLabel("\(t.editReminderHelp): \(time.formatted)")
+        .accessibilityLabel("\(t.editReminderHelp): \(label)")
     }
 
     func dueReminderBadge(
@@ -50,41 +59,45 @@ extension InboxDrawerView {
         onDismiss: @escaping () -> Void
     ) -> some View {
         let dotSize: CGFloat = 6 // grid: ok optical indicator dot
+        let label = reminderDisplayLabel(time)
         return HStack(spacing: Space.xs) {
             Button(action: onEdit) {
                 HStack(spacing: Space.xs) {
                     Circle()
-                        .fill(DrawerTheme.Colors.alertRed)
+                        .fill(palette.alertRed)
                         .frame(width: dotSize, height: dotSize)
-                        .shadow(color: DrawerTheme.Colors.alertRed.opacity(0.9), radius: 3)
-                    Text(time.formatted)
+                        .shadow(color: palette.alertRed.opacity(palette.isLight ? 0.35 : 0.9), radius: 3)
+                    Text(label)
                         .font(.system(size: 10.5, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(DrawerTheme.Colors.alertRed)
+                        .lineLimit(1)
+                        .foregroundStyle(palette.alertRed)
                 }
                 .padding(.horizontal, Space.sm)
-                .padding(.vertical, 2)
+                .frame(minHeight: Space.xl)
                 .background(
                     Capsule()
-                        .fill(DrawerTheme.Colors.alertRed.opacity(0.18))
-                        .overlay(Capsule().strokeBorder(DrawerTheme.Colors.alertRed.opacity(0.35), lineWidth: 0.5))
+                        .fill(palette.alertRed.opacity(palette.isLight ? 0.12 : 0.18))
+                        .overlay(Capsule().strokeBorder(palette.alertRed.opacity(0.35), lineWidth: 0.5))
                 )
+                .fixedSize(horizontal: true, vertical: false)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactilePressButtonStyle())
             .help(t.editReminderHelp)
-            .accessibilityLabel("\(t.editReminderHelp): \(time.formatted)")
+            .accessibilityLabel("\(t.editReminderHelp): \(label)")
 
             Button(action: onDismiss) {
                 Image(systemName: "xmark")
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .bold))
-                    .foregroundStyle(DrawerTheme.Colors.alertRed.opacity(0.9))
+                    .foregroundStyle(palette.alertRed.opacity(0.9))
                     .frame(width: Space.xl, height: Space.xl)
-                    .background(Circle().fill(DrawerTheme.Colors.alertRed.opacity(0.16)))
+                    .background(Circle().fill(palette.alertRed.opacity(palette.isLight ? 0.12 : 0.16)))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TactilePressButtonStyle())
             .help(t.dismissReminderHelp)
             .accessibilityLabel(t.dismissReminderHelp)
         }
+        .fixedSize(horizontal: true, vertical: false)
     }
 
     func inlineReminderEditor(
@@ -93,129 +106,21 @@ extension InboxDrawerView {
         onClear: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) -> some View {
-        let parsedCandidate = ReminderTime.parseInput(reminderInputText)
-        let presets: [(label: String, minutes: Int)] = [
-            ("+15m", 15),
-            ("+30m", 30),
-            ("+1h", 60)
-        ]
-
-        return HStack(spacing: Space.xs) {
-            HStack(spacing: Space.xs) {
-                Image(systemName: "alarm")
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                    .foregroundStyle(DrawerTheme.Colors.alertRed.opacity(0.85))
-
-                TextField(
-                    "",
-                    text: $reminderInputText,
-                    prompt: Text(t.reminderInputPlaceholder).foregroundStyle(DrawerTheme.Colors.textPlaceholder)
-                )
-                .textFieldStyle(.plain)
-                .font(.system(size: DrawerTheme.Typography.captionSize, weight: .medium))
-                .monospacedDigit()
-                .foregroundStyle(DrawerTheme.Colors.textPrimary)
-                .frame(width: 80)
-                .focused($focusTarget, equals: .reminderInput)
-                .onChange(of: reminderInputText) { _, _ in
-                    if reminderInputInvalid { reminderInputInvalid = false }
-                }
-                .onSubmit {
-                    if let parsed = ReminderTime.parseInput(reminderInputText) {
-                        onSave(parsed)
-                    } else {
-                        reminderInputInvalid = true
-                        store.showMessage(t.reminderInvalidInput)
-                    }
-                }
+        ReminderCalendarEditorView(
+            activeDateKey: store.document.activeDateKey,
+            timeZone: store.activeTimeZone,
+            nowProvider: { store.currentNow() },
+            currentTime: currentTime,
+            t: t,
+            focusBinding: $focusTarget,
+            onSave: onSave,
+            onClear: onClear,
+            onCancel: onCancel,
+            onInvalidInput: { message in
+                store.showMessage(message)
             }
-            .padding(.horizontal, Space.sm)
-            .padding(.vertical, Space.xs)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                    .fill(Color.white.opacity(0.06))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                            .strokeBorder(
-                                reminderInputInvalid ? DrawerTheme.Colors.alertRed.opacity(0.8) : Color.white.opacity(0.14),
-                                lineWidth: 0.7
-                            )
-                    )
-            )
-
-            HStack(spacing: Space.xs) {
-                ForEach(presets, id: \.minutes) { preset in
-                    Button(preset.label) {
-                        let target = ReminderTime.adding(
-                            minutes: preset.minutes,
-                            to: store.currentNow(),
-                            timeZone: store.activeTimeZone
-                        )
-                        onSave(target)
-                    }
-                    .buttonStyle(.plain)
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(Color.white.opacity(0.72))
-                    .padding(.horizontal, Space.sm)
-                    .padding(.vertical, Space.xs)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                            .fill(Color.white.opacity(0.07))
-                    )
-                }
-            }
-
-            Spacer(minLength: 2)
-
-            Button(t.saveReminderButton) {
-                if let parsed = parsedCandidate {
-                    onSave(parsed)
-                } else {
-                    reminderInputInvalid = true
-                    store.showMessage(t.reminderInvalidInput)
-                }
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(parsedCandidate != nil ? Color.white : Color.white.opacity(0.36))
-            .padding(.horizontal, Space.sm)
-            .padding(.vertical, Space.xs)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                    .fill(parsedCandidate != nil ? DrawerTheme.Colors.alertRed.opacity(0.82) : Color.white.opacity(0.07))
-            )
-
-            if currentTime != nil {
-                Button(t.clearReminderButton) {
-                    onClear()
-                }
-                .buttonStyle(.plain)
-                .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.55))
-                .padding(.horizontal, Space.xs)
-                .padding(.vertical, Space.xs)
-            }
-
-            Button(action: onCancel) {
-                Image(systemName: "xmark")
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                    .foregroundStyle(DrawerTheme.Colors.textMuted)
-                    .frame(width: Space.xl, height: Space.xl)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(t.cancelButton)
-        }
-        .padding(.horizontal, Space.sm)
-        .padding(.vertical, Space.sm)
-        .background(
-            RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                .fill(DrawerTheme.Colors.inlineEditorSurface)
-                .overlay(
-                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous)
-                        .strokeBorder(DrawerTheme.Colors.alertRed.opacity(0.24), lineWidth: 0.6)
-                )
         )
+        .id(editingReminder)
     }
 
     func toggleReminderEditor(for target: ReminderEditTarget, currentTime: ReminderTime?) {
@@ -226,39 +131,68 @@ extension InboxDrawerView {
         }
         editingBig3ID = nil
         editingInboxID = nil
-        reminderInputInvalid = false
-        reminderInputText = currentTime?.formatted
-            ?? ReminderTime.adding(minutes: 15, to: store.currentNow(), timeZone: store.activeTimeZone).formatted
         withAnimation(motion(DrawerTheme.Motion.snappySpring)) {
             editingReminder = target
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+        reminderFocusTask?.cancel()
+        reminderFocusTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(40))
+            guard !Task.isCancelled, editingReminder == target, uiState.isExpanded else { return }
             focusTarget = .reminderInput
         }
     }
 
     func closeReminderEditor() {
+        reminderFocusTask?.cancel()
+        reminderFocusTask = nil
+        let restoreFocus: FocusTarget = editingReminder == .newBig3 ? .newBig3 : .capture
         withAnimation(motion(DrawerTheme.Motion.quickEase)) {
             editingReminder = nil
-            reminderInputText = ""
-            reminderInputInvalid = false
         }
-        focusTarget = .capture
+        focusTarget = restoreFocus
     }
 
-    func pendingReminderChip(_ time: ReminderTime, onClear: @escaping () -> Void) -> some View {
-        HStack(spacing: Space.xs) {
-            Image(systemName: "alarm.fill")
-                .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                .foregroundStyle(DrawerTheme.Colors.alertRed)
-            Text(time.formatted)
-                .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(DrawerTheme.Colors.alertRed)
+    func pendingReminderChip(
+        _ time: ReminderTime,
+        onTap: (() -> Void)? = nil,
+        onClear: @escaping () -> Void
+    ) -> some View {
+        let label = reminderDisplayLabel(time)
+        return HStack(spacing: Space.xs) {
+            Group {
+                if let onTap {
+                    Button(action: onTap) {
+                        HStack(spacing: Space.xs) {
+                            Image(systemName: "alarm.fill")
+                                .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                                .foregroundStyle(palette.accent)
+                            Text(label)
+                                .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                                .monospacedDigit()
+                                .lineLimit(1)
+                                .foregroundStyle(palette.accent)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .help(t.editReminderHelp)
+                    .accessibilityLabel("\(t.editReminderHelp): \(label)")
+                } else {
+                    HStack(spacing: Space.xs) {
+                        Image(systemName: "alarm.fill")
+                            .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                            .foregroundStyle(palette.accent)
+                        Text(label)
+                            .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                            .foregroundStyle(palette.accent)
+                    }
+                }
+            }
             Button(action: onClear) {
                 Image(systemName: "xmark")
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .bold))
-                    .foregroundStyle(DrawerTheme.Colors.alertRed.opacity(0.75))
+                    .foregroundStyle(palette.accent.opacity(0.78))
                     .frame(width: Space.lg, height: Space.lg)
                     .contentShape(Rectangle())
             }
@@ -268,11 +202,11 @@ extension InboxDrawerView {
         }
         .padding(.leading, Space.sm)
         .padding(.trailing, Space.xs)
-        .padding(.vertical, 2)
+        .frame(minHeight: Space.xl)
         .background(
             Capsule()
-                .fill(DrawerTheme.Colors.alertRed.opacity(0.16))
-                .overlay(Capsule().strokeBorder(DrawerTheme.Colors.alertRed.opacity(0.32), lineWidth: 0.5))
+                .fill(palette.accent.opacity(palette.isLight ? 0.12 : 0.16))
+                .overlay(Capsule().strokeBorder(palette.accent.opacity(0.32), lineWidth: 0.5))
         )
         .fixedSize()
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.92)))
@@ -293,5 +227,50 @@ extension InboxDrawerView {
         )
         .padding(.top, 2)
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+    }
+}
+
+enum ReminderCalendarMath {
+    struct DayCell: Identifiable {
+        let id: Int
+        let dayNumber: Int?
+        let dateKey: String?
+    }
+
+    static func monthDayCells(year: Int, month: Int, timeZone: TimeZone) -> [DayCell] {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        guard let firstDay = cal.date(from: DateComponents(timeZone: timeZone, year: year, month: month, day: 1)),
+              let dayRange = cal.range(of: .day, in: .month, for: firstDay) else {
+            return []
+        }
+        let weekday = cal.component(.weekday, from: firstDay)
+        let leadingBlanks = (weekday + 5) % 7
+        var cells: [DayCell] = []
+        cells.reserveCapacity(leadingBlanks + dayRange.count)
+        for idx in 0..<leadingBlanks {
+            cells.append(DayCell(id: -(idx + 1), dayNumber: nil, dateKey: nil))
+        }
+        for day in dayRange {
+            let key = String(format: "%04d-%02d-%02d", year, month, day)
+            cells.append(DayCell(id: day, dayNumber: day, dateKey: key))
+        }
+        return cells
+    }
+
+    static func yearMonth(from dateKey: String) -> (year: Int, month: Int)? {
+        let parts = dateKey.split(separator: "-")
+        guard parts.count == 3, let year = Int(parts[0]), let month = Int(parts[1]) else { return nil }
+        return (year, month)
+    }
+
+    static func addingDays(_ days: Int, to dateKey: String, timeZone: TimeZone) -> String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        guard let start = ReminderTime.startOfDay(for: dateKey, calendar: cal),
+              let shifted = cal.date(byAdding: .day, value: days, to: start) else {
+            return dateKey
+        }
+        return DateKeyFormatter.dateKey(for: shifted, calendar: cal)
     }
 }

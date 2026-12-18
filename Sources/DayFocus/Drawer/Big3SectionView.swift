@@ -5,16 +5,16 @@ extension InboxDrawerView {
     var big3Section: some View {
         VStack(alignment: .leading, spacing: Space.sm) {
             HStack(spacing: Space.sm) {
-                Text("BIG 3")
+                Text(t.focusSectionTitle)
                     .font(DrawerTheme.Typography.sectionLabel)
                     .tracking(DrawerTheme.Typography.sectionTracking)
-                    .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.88))
+                    .foregroundStyle(palette.accent.opacity(0.92))
 
                 if !store.document.big3Items.isEmpty {
                     Text("\(store.completedBig3Count) / \(store.activeBig3Count)")
                         .font(.system(size: 10.5, weight: .medium))
                         .monospacedDigit()
-                        .foregroundStyle(DrawerTheme.Colors.textDim)
+                        .foregroundStyle(palette.textDim)
                 }
 
                 Spacer()
@@ -30,11 +30,13 @@ extension InboxDrawerView {
                                 .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                             Text(t.useYesterdayBig3(store.previousDayBig3Candidates.count))
                                 .font(.system(size: 10.5, weight: .medium))
+                                .lineLimit(1)
                         }
-                        .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.92))
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(palette.accent.opacity(0.94))
                         .padding(.horizontal, Space.sm)
                         .padding(.vertical, Space.xs)
-                        .background(Capsule().fill(DrawerTheme.Colors.accentViolet.opacity(0.13)))
+                        .background(Capsule().fill(palette.accent.opacity(0.13)))
                     }
                     .buttonStyle(.plain)
                     .help(t.useYesterdayHelp)
@@ -45,16 +47,21 @@ extension InboxDrawerView {
                     Button {
                         withAnimation(motion(DrawerTheme.Motion.quickEase)) {
                             isAddingBig3Inline.toggle()
+                            if !isAddingBig3Inline && editingReminder == .newBig3 {
+                                editingReminder = nil
+                            }
                         }
                         if isAddingBig3Inline {
                             focusTarget = .newBig3
+                        } else if focusTarget == .newBig3 || focusTarget == .reminderInput {
+                            focusTarget = .capture
                         }
                     } label: {
                         Image(systemName: isAddingBig3Inline ? "minus" : "plus")
                             .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                            .foregroundStyle(Color.white.opacity(0.50))
+                            .foregroundStyle(palette.textMuted)
                             .frame(width: Space.xl, height: Space.xl)
-                            .background(Circle().fill(Color.white.opacity(0.06)))
+                            .background(Circle().fill(palette.surfaceQuickButton))
                     }
                     .buttonStyle(.plain)
                     .help(t.addBig3Help)
@@ -89,24 +96,26 @@ extension InboxDrawerView {
             HStack(spacing: Space.sm) {
                 Image(systemName: "sparkle")
                     .font(.system(size: DrawerTheme.Typography.pillSize))
-                    .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.55))
-                    .frame(width: Space.lg)
+                    .foregroundStyle(palette.accent.opacity(0.65))
+                    .frame(width: Space.lg, height: Space.xl)
 
                 TextField(
                     "",
                     text: $newBig3Text,
-                    prompt: Text(placeholder).foregroundStyle(DrawerTheme.Colors.textPlaceholder)
+                    prompt: Text(placeholder).foregroundStyle(palette.textPlaceholder)
                 )
                 .textFieldStyle(.plain)
                 .font(DrawerTheme.Typography.compactBody)
-                .foregroundStyle(Color.white.opacity(0.92))
+                .foregroundStyle(palette.textPrimary)
                 .focused($focusTarget, equals: .newBig3)
                 .onSubmit {
                     if store.addBig3(text: newBig3Text, reminderTime: pendingBig3Reminder) {
                         newBig3Text = ""
                         pendingBig3Reminder = nil
-                        manualBig3MentionOpen = false
                         dismissedBig3MentionText = nil
+                        if editingReminder == .newBig3 {
+                            editingReminder = nil
+                        }
                         isAddingBig3Inline = false
                         focusTarget = .capture
                     }
@@ -114,24 +123,30 @@ extension InboxDrawerView {
 
                 if let displayedReminder {
                     if inlinePreview == nil {
-                        pendingReminderChip(displayedReminder) {
-                            withAnimation(motion(DrawerTheme.Motion.quickEase)) {
-                                pendingBig3Reminder = nil
+                        pendingReminderChip(
+                            displayedReminder,
+                            onTap: {
+                                toggleReminderEditor(for: .newBig3, currentTime: displayedReminder)
+                            },
+                            onClear: {
+                                withAnimation(motion(DrawerTheme.Motion.quickEase)) {
+                                    pendingBig3Reminder = nil
+                                    if editingReminder == .newBig3 {
+                                        editingReminder = nil
+                                    }
+                                }
                             }
-                        }
+                        )
                     } else {
                         reminderSyntaxPreviewPill(displayedReminder)
                     }
                 } else {
                     Button {
-                        focusTarget = .newBig3
-                        withAnimation(motion(DrawerTheme.Motion.chipSpring)) {
-                            manualBig3MentionOpen.toggle()
-                        }
+                        toggleReminderEditor(for: .newBig3, currentTime: pendingBig3Reminder)
                     } label: {
                         Image(systemName: "alarm")
                             .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(manualBig3MentionOpen ? DrawerTheme.Colors.alertRed : DrawerTheme.Colors.textDim)
+                            .foregroundStyle(editingReminder == .newBig3 ? palette.accent : palette.textDim)
                             .frame(width: Space.xl, height: Space.xl)
                             .contentShape(Rectangle())
                     }
@@ -144,13 +159,13 @@ extension InboxDrawerView {
             .padding(.vertical, Space.sm)
             .background(
                 RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                    .fill(Color.white.opacity(0.035))
+                    .fill(palette.surfaceInput)
                     .overlay(
                         RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                             .strokeBorder(
-                                focusTarget == .newBig3
-                                    ? DrawerTheme.Colors.accentViolet.opacity(0.42)
-                                    : Color.white.opacity(DrawerTheme.Colors.borderCardOpacity),
+                                (editingReminder == .newBig3 || focusTarget == .newBig3)
+                                    ? palette.accent.opacity(0.45)
+                                    : palette.borderCard,
                                 lineWidth: 0.6
                             )
                     )
@@ -167,6 +182,22 @@ extension InboxDrawerView {
                     },
                     onDismiss: {
                         dismissActiveMention()
+                    }
+                )
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
+            } else if editingReminder == .newBig3 {
+                inlineReminderEditor(
+                    currentTime: pendingBig3Reminder,
+                    onSave: { newTime in
+                        pendingBig3Reminder = newTime
+                        closeReminderEditor()
+                    },
+                    onClear: {
+                        pendingBig3Reminder = nil
+                        closeReminderEditor()
+                    },
+                    onCancel: {
+                        closeReminderEditor()
                     }
                 )
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))

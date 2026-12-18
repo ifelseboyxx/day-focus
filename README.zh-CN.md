@@ -3,13 +3,13 @@
   <img src="Resources/AppIcon-1024.png" width="104" height="104" alt="DayFocus 图标" />
   <h1>DayFocus</h1>
   <p>
-    <strong>把今天的 Big 3、待办与闪念，收进 Mac 顶部的一块黑曜石画布。</strong><br />
+    <strong>把今天的重点、待办与闪念，收进 Mac 顶部的一块黑曜石画布。</strong><br />
     原生 macOS 顶栏每日 Inbox，底层只保留一份纯 Markdown。
   </p>
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/下载-v1.0.1%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="下载 v1.0.1 DMG" />
+      <img src="https://img.shields.io/badge/下载-v1.1.0%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="下载 v1.1.0 DMG" />
     </a>
   </p>
 
@@ -42,14 +42,14 @@
       <p>以非对称有机非线性弹簧从屏幕顶部边缘展开，支持多屏自动跟随指针；自由选择悬停、点击或仅菜单栏唤出。</p>
     </td>
     <td width="50%" valign="top">
-      <h3>Big 3 与暮紫专注</h3>
-      <p>1 至 3 项动态重点，无空槽焦虑，支持 120Hz 原生拖拽改序；可将当前最想攻克的 1 件事点亮为<strong>暮紫专注</strong>，收起态顶栏常驻显示任务标题。</p>
+      <h3>今日重点与暮紫专注</h3>
+      <p>1 至 3 项动态重点，无空槽焦虑，支持 120Hz 原生拖拽改序；可将当前最想攻克的 1 件事点亮为<strong>暮紫专注</strong>，收起态在刘海正下方轻柔显示任务标题。</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>三色呼吸信号灯</h3>
-      <p>菜单栏与顶栏 <code>• • •</code> 实时映射 Big 3 状态：高光鸢尾紫专注中、沉静雾薰衣草已完成、静谧灰待办，常驻待机接近 0% CPU 占用。</p>
+      <h3>极简菜单栏图标 · 零遮挡刘海贴合</h3>
+      <p>菜单栏采用正方形原生单色模板图标，不再占用多余宽度；刘海屏收起态零横向伸出，不遮挡菜单文字与系统图标，常驻待机接近 0% CPU 占用。</p>
     </td>
     <td width="50%" valign="top">
       <h3>纯 Markdown · 自动识别 Vault</h3>
@@ -97,7 +97,7 @@ type: day-focus
 
 ## 下载安装
 
-1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.0.1-macOS-arm64.dmg`**。
+1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.1.0-macOS-arm64.dmg`**。
 2. 打开 `.dmg`，将 **DayFocus.app** 拖入 **Applications**。
 3. 打开即可使用（若使用无 Developer ID 签名的本地或 CI ad-hoc 构建，首次打开需在「系统设置 -> 隐私与安全性」中允许运行）。
 
@@ -108,10 +108,10 @@ type: day-focus
 | 快捷键 | 功能 |
 | :--- | :--- |
 | `⌥ Space` | 展开 / 收起面板（可在设置中更改） |
-| `Tab` / `⌘ T` | 切换 Todo / Note（「全部」分类下） |
-| `@` | 给 Todo / Big 3 设提醒时间（`↑↓←→` 选择，`↵` 确认） |
+| `Tab` / `⌘ T` | 切换待办 / 闪念（「全部」分类下） |
+| `@` | 给待办 / 今日重点设提醒时间（支持日历选日期与时间，`↑↓←→` 选择，`↵` 确认） |
 | `↵` | 写入条目并追加至末尾 |
-| `⌘ 1` `⌘ 2` `⌘ 3` | 快速勾选 Big 3 第 1 至 3 项 |
+| `⌘ 1` `⌘ 2` `⌘ 3` | 快速勾选今日重点第 1 至 3 项 |
 | `⌘ ←` / `⌘ →` | 切换全部 / 待办 / 闪念过滤（输入栏为空时） |
 | `⌘ Z` | 撤销删除或跳过结转 |
 | `⌘ B` | 打开 / 返回历史归档 |
@@ -125,7 +125,7 @@ type: day-focus
 
 ## 自定义样式与功能扩展
 
-- **视觉主题**：配色、尺寸、字体与弹簧动效参数统一收口在 [Sources/DayFocus/Theme/DrawerTheme.swift](Sources/DayFocus/Theme/DrawerTheme.swift)（纯 SwiftUI，菜单栏 AppKit 信号灯配色位于 `StatusDotPalette.swift`）。
+- **视觉主题**：配色、尺寸、字体与弹簧动效参数统一收口在 [Sources/DayFocus/Theme/DrawerTheme.swift](Sources/DayFocus/Theme/DrawerTheme.swift)（纯 SwiftUI，菜单栏原生单色模板图标位于 `MenuBarIcon.swift`）。
 - **模块化面板**：顶栏抽屉、**Big 3** 卡片、**Unified Inbox**、历史归档与提醒气泡拆分在 `Sources/DayFocus/Drawer/` 下。
 - **纯核心逻辑**：Markdown 编解码、**Routine Template** 每日模板、**Morning Whisper** 跨夜结转与文件监听位于纯 `Sources/DayFocusCore/`，零 UI 框架耦合。
 

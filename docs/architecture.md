@@ -7,7 +7,7 @@
 | Target | Entrypoint / Controller | Responsibility |
 | :--- | :--- | :--- |
 | `DayFocus` | `Sources/DayFocus/main.swift` | Initializes `NSApplication.shared`, binds `AppDelegate`, starts the run loop. |
-| `DayFocus` | `AppDelegate` | Configures `.accessory` policy, `NSStatusBar` **Status Dots**, `GlobalHotKeyManager`, 1-second reminder ticker, day-change/wake observers, `SettingsView`, and `UpdateController`. |
+| `DayFocus` | `AppDelegate` | Configures `.accessory` policy, compact monochrome `NSStatusBar` template icon (`MenuBarIcon`), `GlobalHotKeyManager`, 1-second reminder ticker, day-change/wake observers, `SettingsView`, and `UpdateController`. |
 | `DayFocus` | `DrawerPanelController` | Manages the borderless `NSPanel` (**Bezel Drawer** / **Top Bezel Strip**), multi-monitor pointer targeting (`TopBezelGeometry`), hover dwell/exit tasks, spring expand/collapse animations, and reminder pop-out pulses. |
 | `DayFocusCore` | `DumpStore` | `@MainActor @Observable` state coordinator owning settings, **Daily Markdown** documents, **Routine Template** injection, **Morning Whisper** carryover, archive loading, and reminder evaluation. |
 
@@ -22,7 +22,7 @@ Sources/DayFocus/
   ├── Components/* (neutral UI icons such as VaultBadgeIcon)
   └── Theme/
         ├── DrawerTheme.swift      (SwiftUI-only colors, metrics, typography, springs)
-        └── StatusDotPalette.swift (AppKit NSColor palette mirroring DrawerTheme)
+        └── MenuBarIcon.swift      (AppKit 18x18 monochrome menu bar template glyph)
                 │
                 v
 Sources/DayFocusCore/             (Foundation, Observation, Dispatch only; zero UI/Carbon imports)

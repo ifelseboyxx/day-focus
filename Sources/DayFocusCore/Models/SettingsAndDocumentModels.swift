@@ -8,6 +8,24 @@ public enum TriggerMode: String, Codable, Sendable, CaseIterable, Identifiable {
     public var id: String { rawValue }
 }
 
+public enum AppAppearance: String, Codable, Sendable, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    public var id: String { rawValue }
+}
+
+public enum AppTheme: String, Codable, Sendable, CaseIterable, Identifiable {
+    case violet
+    case warmPaper
+    case slateOcean
+    case forestSage
+    case monochrome
+
+    public var id: String { rawValue }
+}
+
 public enum HotKeyPreset: String, Codable, Sendable, CaseIterable, Identifiable {
     case optionSpace
     case commandShiftD
@@ -49,6 +67,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var triggerMode: TriggerMode
     public var hotKeyPreset: HotKeyPreset
     public var language: AppLanguage
+    public var appearance: AppAppearance
+    public var theme: AppTheme
     /// Optional IANA time zone identifier (e.g. "Asia/Shanghai"); nil follows macOS system time zone.
     public var timeZoneIdentifier: String?
     public var hoverDwellMilliseconds: Int
@@ -94,6 +114,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         triggerMode: TriggerMode = .hoverAndShortcut,
         hotKeyPreset: HotKeyPreset = .optionSpace,
         language: AppLanguage = .system,
+        appearance: AppAppearance = .system,
+        theme: AppTheme = .violet,
         timeZoneIdentifier: String? = nil,
         hoverDwellMilliseconds: Int = 60,
         midnightResetEnabled: Bool = true,
@@ -112,6 +134,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.triggerMode = triggerMode
         self.hotKeyPreset = hotKeyPreset
         self.language = language
+        self.appearance = appearance
+        self.theme = theme
         self.timeZoneIdentifier = timeZoneIdentifier
         self.hoverDwellMilliseconds = hoverDwellMilliseconds
         self.midnightResetEnabled = midnightResetEnabled
@@ -133,7 +157,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case triggerMode, hotKeyPreset, language, timeZoneIdentifier, hoverDwellMilliseconds
+        case triggerMode, hotKeyPreset, language, appearance, theme, timeZoneIdentifier, hoverDwellMilliseconds
         case midnightResetEnabled, showAmbientDots, playSubtleSound
         case storagePath, handledCarryoverDateKey, focusedBig3DateKey, focusedBig3Text
         case focusPreviewMaxChars, focusPreviewEllipsis
@@ -146,6 +170,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         triggerMode = try c.decodeIfPresent(TriggerMode.self, forKey: .triggerMode) ?? .hoverAndShortcut
         hotKeyPreset = try c.decodeIfPresent(HotKeyPreset.self, forKey: .hotKeyPreset) ?? .optionSpace
         language = try c.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
+        appearance = try c.decodeIfPresent(AppAppearance.self, forKey: .appearance) ?? .system
+        theme = try c.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .violet
         timeZoneIdentifier = try c.decodeIfPresent(String.self, forKey: .timeZoneIdentifier)
         hoverDwellMilliseconds = try c.decodeIfPresent(Int.self, forKey: .hoverDwellMilliseconds) ?? 60
         midnightResetEnabled = try c.decodeIfPresent(Bool.self, forKey: .midnightResetEnabled) ?? true

@@ -223,8 +223,8 @@ extension DumpStore {
 
         // Most recently triggered reminder takes spotlight; ties favor Big 3 then document order.
         let sortedDue = due.sorted { lhs, rhs in
-            if lhs.reminder.reminderTime != rhs.reminder.reminderTime {
-                return lhs.reminder.reminderTime > rhs.reminder.reminderTime
+            if lhs.reminder.triggerDate != rhs.reminder.triggerDate {
+                return lhs.reminder.triggerDate > rhs.reminder.triggerDate
             }
             if lhs.reminder.isBig3 != rhs.reminder.isBig3 {
                 return lhs.reminder.isBig3
@@ -301,7 +301,7 @@ extension DumpStore {
     }
 
     private func reminderSignature(text: String, time: ReminderTime) -> String {
-        "\(document.activeDateKey)|\(text)|\(time.formatted)"
+        "\(time.resolvedDateKey(fallback: document.activeDateKey))|\(text)|\(time.formatted)"
     }
 
     func isDismissed(itemID: UUID, text: String, time: ReminderTime) -> Bool {

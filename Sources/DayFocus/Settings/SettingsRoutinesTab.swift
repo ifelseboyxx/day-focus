@@ -4,64 +4,91 @@ import SwiftUI
 
 extension SettingsView {
     var routineTabView: some View {
-        Form {
-            Section {
-                ForEach(Array(store.routines.enumerated()), id: \.element.id) { index, item in
-                    routineRow(item, index: index, total: store.routines.count)
-                }
-                routineAddRow
-            } header: {
-                HStack(alignment: .firstTextBaseline) {
+        SettingsPaneContainer {
+            VStack(alignment: .leading, spacing: Space.sm) {
+                HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
                     Text(t.sectionRoutineList)
+                        .font(.system(size: DrawerTheme.Typography.bodySize, weight: .semibold))
+                        .foregroundStyle(.primary)
+
                     Spacer()
+
                     if let feedback = routineApplyFeedback {
                         Text(feedback)
                             .font(.system(size: DrawerTheme.Typography.settingsCaptionSize))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
+                            .truncationMode(.tail)
                             .transition(.opacity)
                     }
+
                     Button(t.routineApplyTodayButton) {
                         let count = store.applyRoutinesToToday(markApplied: true)
-                        withAnimation(DrawerTheme.Motion.quickEase) {
+                        withAnimation(DrawerTheme.Motion.resolved(DrawerTheme.Motion.quickEase, reduceMotion: reduceMotion)) {
                             routineApplyFeedback = t.msgRoutinesApplied(count)
                         }
                     }
-                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     .disabled(store.routines.isEmpty)
                 }
-            } footer: {
-                Text(t.routineDescription)
-                    .font(.system(size: DrawerTheme.Typography.settingsCaptionSize))
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, Space.xs)
-            }
+                .gridProbe("routineHeader", area: "", edge: "=routineLead<")
 
-            Section {
-                HStack(spacing: Space.sm) {
-                    Text(routineDisplayPath)
-                        .font(.system(size: DrawerTheme.Typography.settingsFooterSize, design: .monospaced))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .textSelection(.enabled)
-
-                    Spacer(minLength: Space.md)
-
-                    Button(t.routineOpenFileHelp) {
-                        revealRoutineInFinder()
+                VStack(spacing: 0) {
+                    if store.routines.count > 6 {
+                        ScrollView(.vertical) {
+                            routineListContent
+                        }
+                        .frame(maxHeight: 240)
+                    } else {
+                        routineListContent
                     }
-                    .buttonStyle(.link)
-                    .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
+
+                    if !store.routines.isEmpty {
+                        Divider()
+                            .padding(.horizontal, Space.md)
+                    }
+
+                    routineAddRow
+                        .padding(.horizontal, Space.md)
+                        .padding(.vertical, Space.sm)
                 }
-                .padding(.vertical, 2)
-            } header: {
-                Text(t.sectionRoutineFile)
+                .background(
+                    RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.11), lineWidth: 0.7)
+                        )
+                )
+
+                SettingsCaptionText(t.routineDescription)
             }
+
+            SettingsPaneDivider()
+
+            HStack(spacing: Space.sm) {
+                Text("\(t.routineFileLabel)\(t.settingsLabelColon)")
+                    .font(.system(size: DrawerTheme.Typography.bodySize))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+
+                Text(routineDisplayPath)
+                    .font(.system(size: DrawerTheme.Typography.settingsFooterSize, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+                    .help(store.routineFileURL.path)
+
+                Spacer(minLength: Space.sm)
+
+                SettingsAccentLinkButton(t.routineOpenFileHelp, fontSize: DrawerTheme.Typography.settingsFooterSize) {
+                    revealRoutineInFinder()
+                }
+            }
+            .gridProbe("routineFileRow", area: "", edge: "=routineLead<")
         }
-        .formStyle(.grouped)
         .onAppear { installRoutineKeyMonitor() }
         .onDisappear { removeRoutineKeyMonitor() }
         .onChange(of: newRoutineText) { _, newValue in
@@ -70,6 +97,21 @@ extension SettingsView {
             }
             routineMentionIndex = 0
             routineMentionNavigated = false
+        }
+    }
+
+    private var routineListContent: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(store.routines.enumerated()), id: \.element.id) { index, item in
+                routineRow(item, index: index, total: store.routines.count)
+                    .padding(.horizontal, Space.md)
+                    .padding(.vertical, Space.sm)
+
+                if index < store.routines.count - 1 {
+                    Divider()
+                        .padding(.horizontal, Space.md)
+                }
+            }
         }
     }
 
@@ -92,7 +134,7 @@ extension SettingsView {
 
     private func applyRoutineSuggestion(_ suggestion: ReminderSuggestion) {
         newRoutineText = ReminderMentionHelper.removingMentionToken(from: newRoutineText)
-        withAnimation(DrawerTheme.Motion.quickEase) {
+        withAnimation(DrawerTheme.Motion.resolved(DrawerTheme.Motion.quickEase, reduceMotion: reduceMotion)) {
             pendingRoutineReminder = suggestion.time
         }
         routineMentionIndex = 0
@@ -174,7 +216,7 @@ extension SettingsView {
                     routineTimeChip(preview)
                 } else if let pending = pendingRoutineReminder {
                     Button {
-                        withAnimation(DrawerTheme.Motion.quickEase) {
+                        withAnimation(DrawerTheme.Motion.resolved(DrawerTheme.Motion.quickEase, reduceMotion: reduceMotion)) {
                             pendingRoutineReminder = nil
                         }
                     } label: {
@@ -199,25 +241,30 @@ extension SettingsView {
                     t: t,
                     onPick: applyRoutineSuggestion
                 )
-                .transition(.opacity.combined(with: .move(edge: .top)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
-        .padding(.vertical, Space.xs)
-        .animation(DrawerTheme.Motion.quickEase, value: routineMentionSuggestions.isEmpty)
+        .animation(
+            DrawerTheme.Motion.resolved(DrawerTheme.Motion.quickEase, reduceMotion: reduceMotion),
+            value: routineMentionSuggestions.isEmpty
+        )
     }
 
     private func routineTimeChip(_ time: ReminderTime) -> some View {
-        HStack(spacing: Space.xs) {
+        let accent = settingsPalette.accent
+        return HStack(spacing: Space.xs) {
             Image(systemName: "alarm.fill")
                 .font(.system(size: DrawerTheme.Typography.pillSize))
             Text(time.formatted)
                 .font(.system(size: DrawerTheme.Typography.stripSize, weight: .medium))
                 .monospacedDigit()
+                .lineLimit(1)
         }
-        .foregroundStyle(DrawerTheme.Colors.settingsAlertRed)
+        .fixedSize(horizontal: true, vertical: false)
+        .foregroundStyle(accent)
         .padding(.horizontal, Space.sm)
         .padding(.vertical, Space.xs)
-        .background(Capsule().fill(DrawerTheme.Colors.settingsAlertRed.opacity(0.13)))
+        .background(Capsule().fill(accent.opacity(0.13)))
     }
 
     private func routineRow(_ item: RoutineItem, index: Int, total: Int) -> some View {
@@ -251,7 +298,9 @@ extension SettingsView {
                 Text(item.text)
                     .font(DrawerTheme.Typography.body)
                     .lineLimit(2)
+                    .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .help(item.text.count > 60 ? item.text : "")
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) {
                         beginRoutineEdit(item)
@@ -286,7 +335,6 @@ extension SettingsView {
                 .buttonStyle(.borderless)
                 .font(.system(size: DrawerTheme.Typography.stripSize))
                 .foregroundStyle(.secondary)
-                .transition(.opacity)
             }
 
             Button {
@@ -315,12 +363,9 @@ extension SettingsView {
                 routineReminderPopover(for: item)
             }
         }
-        .padding(.vertical, Space.xs)
         .contentShape(Rectangle())
         .onHover { hovering in
-            withAnimation(DrawerTheme.Motion.quickEase) {
-                hoveredRoutineID = hovering ? item.id : (hoveredRoutineID == item.id ? nil : hoveredRoutineID)
-            }
+            hoveredRoutineID = hovering ? item.id : (hoveredRoutineID == item.id ? nil : hoveredRoutineID)
         }
         .contextMenu {
             Button(t.editAction) { beginRoutineEdit(item) }

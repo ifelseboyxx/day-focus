@@ -202,7 +202,7 @@ public enum MarkdownDocumentCodec {
         output.append("## Big 3")
         for item in activeBig3 {
             let mark = item.isDone ? "x" : " "
-            let reminderSuffix = item.reminderTime.map { " @\($0.formatted)" } ?? ""
+            let reminderSuffix = item.reminderTime.map { " \($0.markdownToken(relativeTo: day.dateKey))" } ?? ""
             output.append("- [\(mark)] \(singleLine(item.text))\(reminderSuffix)")
         }
         output.append("")
@@ -210,7 +210,7 @@ public enum MarkdownDocumentCodec {
         output.append("## Tasks")
         for item in tasks {
             let mark = item.isDone ? "x" : " "
-            let reminderSuffix = item.reminderTime.map { " @\($0.formatted)" } ?? ""
+            let reminderSuffix = item.reminderTime.map { " \($0.markdownToken(relativeTo: day.dateKey))" } ?? ""
             let stamp = DateKeyFormatter.timeString(for: item.createdAt, timeZone: timeZone)
             output.append("- [\(mark)] \(singleLine(item.text))\(reminderSuffix) `\(stamp)`")
         }
@@ -305,7 +305,8 @@ public enum MarkdownDocumentCodec {
         }
 
         guard !finalBody.isEmpty else { return nil }
-        return ParsedTask(text: finalBody, isDone: isDone, timestamp: finalDate, reminderTime: extracted.reminder)
+        let normalizedReminder = extracted.reminder?.normalized(relativeTo: dateKey)
+        return ParsedTask(text: finalBody, isDone: isDone, timestamp: finalDate, reminderTime: normalizedReminder)
     }
 
     private static func parsePlainBullet(_ trimmed: String) -> String? {

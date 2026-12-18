@@ -317,4 +317,149 @@ struct ReminderTests {
         #expect(day2MD.contains("- [ ] 晨间复盘 @09:00"))
         #expect(day2MD.contains("- [ ] 喝水拉伸"))
     }
+
+    @Test("Dated reminders validate date keys, format localized labels, and round-trip in Markdown")
+    func datedReminderParsingLabelsAndMarkdownRoundTrip() throws {
+        // Positive controls before boundary rejections
+        let validDated = try #require(ReminderTime(hour: 14, minute: 30, dateKey: "2026-12-20"))
+        #expect(validDated.markdownToken(relativeTo: "2026-12-15") == "@2026-12-20 14:30")
+        #expect(validDated.markdownToken(relativeTo: "2026-12-20") == "@14:30")
+        #expect(validDated.normalized(relativeTo: "2026-12-20").dateKey == nil)
+
+        #expect(ReminderTime(hour: 14, minute: 30, dateKey: "2026-02-30") == nil)
+        #expect(ReminderTime(hour: 14, minute: 30, dateKey: "2026-13-01") == nil)
+        #expect(ReminderTime.parseInput("2026-12-20 14:30") == validDated)
+        #expect(ReminderTime.parseInput("2026-02-30 14:30") == nil)
+
+        let extracted = ReminderTime.extractAtToken(from: "提交设计评审 @2026-12-20 14:30")
+        #expect(extracted.text == "提交设计评审")
+        #expect(extracted.reminder == validDated)
+
+        let tz = TimeZone(secondsFromGMT: 0)!
+        let hans = L10n(.zhHans)
+        let en = L10n(.en)
+        let tomorrow = try #require(ReminderTime(hour: 9, minute: 30, dateKey: "2026-12-16"))
+        let dayAfter = try #require(ReminderTime(hour: 18, minute: 0, dateKey: "2026-12-17"))
+        let later = try #require(ReminderTime(hour: 11, minute: 15, dateKey: "2026-12-22"))
+
+        #expect(tomorrow.displayLabel(relativeTo: "2026-12-15", timeZone: tz, l10n: hans) == "明天 09:30")
+        #expect(dayAfter.displayLabel(relativeTo: "2026-12-15", timeZone: tz, l10n: hans) == "后天 18:00")
+        #expect(later.displayLabel(relativeTo: "2026-12-15", timeZone: tz, l10n: hans) == "12/22 11:15")
+        #expect(tomorrow.displayLabel(relativeTo: "2026-12-15", timeZone: tz, l10n: en) == "Tomorrow 09:30")
+        #expect(dayAfter.displayLabel(relativeTo: "2026-12-15", timeZone: tz, l10n: en) == "12/17 18:00")
+
+        let md = """
+        ---
+        date: 2026-12-15
+        type: day-focus
+        ---
+
+        # DayFocus · 2026-12-15
+
+        ## Big 3
+        - [ ] 准备版本复盘 @2026-12-16 09:30
+
+        ## Tasks
+        - [ ] 发给外部合作方 @2026-12-22 14:00 `10:15`
+        - [ ] 今天同日提醒 @2026-12-15 16:00 `10:20`
+        """
+
+        let parsed = MarkdownDocumentCodec.parse(md, fallbackDateKey: "2026-12-15", timeZone: tz)
+        #expect(parsed.big3Items.first?.reminderTime == tomorrow)
+        #expect(parsed.inbox.first?.reminderTime == ReminderTime(hour: 14, minute: 0, dateKey: "2026-12-22"))
+        #expect(parsed.inbox.last?.reminderTime == ReminderTime(hour: 16, minute: 0, dateKey: nil))
+
+        let rendered = MarkdownDocumentCodec.render(parsed, timeZone: tz)
+        #expect(rendered.contains("- [ ] 准备版本复盘 @2026-12-16 09:30"))
+        #expect(rendered.contains("- [ ] 发给外部合作方 @2026-12-22 14:00 `10:15`"))
+        #expect(rendered.contains("- [ ] 今天同日提醒 @16:00 `10:20`"))
+    }
+
+    @Test("Future dated reminder stays quiet today and survives morning carryover onto its due day")
+    @MainActor
+    func futureDatedReminderTriggerAndCarryover() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("day-focus-dated-reminders-\(UUID().uuidString)", isDirectory: true)
+        let settingsDir = root.appendingPathComponent("settings", isDirectory: true)
+        let notesDir = root.appendingPathComponent("notes", isDirectory: true)
+        try FileManager.default.createDirectory(at: settingsDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: notesDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(secondsFromGMT: 0)!
+        var currentNow = utc.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 15, minute: 0))!
+
+        let settings = AppSettings(timeZoneIdentifier: "UTC", storagePath: notesDir.path)
+        let store = DumpStore(
+            settingsDirectoryURL: settingsDir,
+            initialSettings: settings,
+            nowProvider: { currentNow }
+        )
+
+        let tomorrowTime = try #require(ReminderTime(hour: 9, minute: 30, dateKey: "2026-12-16"))
+        let item = try #require(store.capture("跟进发布验收", forceTodo: true, reminderTime: tomorrowTime))
+        #expect(item.reminderTime == tomorrowTime)
+
+        // At 15:00 on Dec 15, a Dec 16 09:30 reminder must not fire yet.
+        store.evaluateReminders(emitTrigger: true)
+        #expect(store.primaryActiveReminder == nil)
+
+        // Roll over to Dec 16 09:30 and accept morning carryover -> reminder normalizes to today and fires.
+        currentNow = utc.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 9, minute: 30))!
+        #expect(store.checkMidnightRollover() == true)
+        store.acceptMorningCarryover()
+
+        let carried = try #require(store.document.inbox.first(where: { $0.text == "跟进发布验收" }))
+        #expect(carried.reminderTime == ReminderTime(hour: 9, minute: 30, dateKey: nil))
+        #expect(store.primaryActiveReminder?.text == "跟进发布验收")
+    }
+
+    @Test("ReminderTime.adding rolls over midnight onto the next dateKey instead of clamping at 23:59")
+    func addingMinutesRollsOverMidnight() {
+        var utc = Calendar(identifier: .gregorian)
+        let tz = TimeZone(secondsFromGMT: 0)!
+        utc.timeZone = tz
+
+        // Positive control: daytime offset stays undated on the same day.
+        let midday = utc.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 10, minute: 0))!
+        #expect(ReminderTime.adding(minutes: 30, to: midday, timeZone: tz) == ReminderTime(hour: 10, minute: 30))
+
+        // Boundary: late-night offsets roll cleanly into tomorrow with distinct times.
+        let lateNight = utc.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 23, minute: 45))!
+        #expect(
+            ReminderTime.adding(minutes: 15, to: lateNight, timeZone: tz)
+                == ReminderTime(hour: 0, minute: 0, dateKey: "2026-12-16")
+        )
+        #expect(
+            ReminderTime.adding(minutes: 30, to: lateNight, timeZone: tz)
+                == ReminderTime(hour: 0, minute: 15, dateKey: "2026-12-16")
+        )
+        #expect(
+            ReminderTime.adding(minutes: 60, to: lateNight, timeZone: tz)
+                == ReminderTime(hour: 0, minute: 45, dateKey: "2026-12-16")
+        )
+    }
+
+    @Test("ReminderTime.isPast rejects past dates and elapsed times today while accepting future slots")
+    func isPastRejectsElapsedSlots() throws {
+        var utc = Calendar(identifier: .gregorian)
+        let tz = TimeZone(secondsFromGMT: 0)!
+        utc.timeZone = tz
+        let now = utc.date(from: DateComponents(year: 2026, month: 12, day: 15, hour: 15, minute: 0, second: 10))!
+
+        // Positive controls: future minutes today and future dates are allowed.
+        let nextMinute = try #require(ReminderTime(hour: 15, minute: 1))
+        let tomorrow = try #require(ReminderTime(hour: 9, minute: 0, dateKey: "2026-12-16"))
+        #expect(nextMinute.isPast(relativeTo: "2026-12-15", now: now, timeZone: tz) == false)
+        #expect(tomorrow.isPast(relativeTo: "2026-12-15", now: now, timeZone: tz) == false)
+
+        // Boundary rejections: current elapsed minute, earlier today, and past dates are rejected.
+        let sameMinute = try #require(ReminderTime(hour: 15, minute: 0))
+        let earlierToday = try #require(ReminderTime(hour: 14, minute: 59))
+        let pastDate = try #require(ReminderTime(hour: 23, minute: 59, dateKey: "2026-12-14"))
+        #expect(sameMinute.isPast(relativeTo: "2026-12-15", now: now, timeZone: tz) == true)
+        #expect(earlierToday.isPast(relativeTo: "2026-12-15", now: now, timeZone: tz) == true)
+        #expect(pastDate.isPast(relativeTo: "2026-12-15", now: now, timeZone: tz) == true)
+    }
 }

@@ -5,7 +5,7 @@
 These canonical terms govern English engineering documentation, issue specs, and tests. Localized user-facing docs (`README.zh-CN.md`) use natural Chinese equivalents while preserving fixed technical names such as `Big 3`, `Markdown`, and `Vault`.
 
 **Top Bezel Strip**:
-The collapsed, ambient top-edge pill anchored at the top center of the active display (flanking any physical camera housing), displaying **Status Dots** and an active **Violet Focus** task or due reminder summary.
+The collapsed, ambient top-edge pill anchored at the top center of the active display (flush within any physical camera housing with zero horizontal protrusion, dropping an under-notch bay when a **Violet Focus** task or due reminder is active), displaying **Status Dots** and active focus or due reminder summaries.
 _Avoid_: Notch bar, mini pill, status bar strip
 
 **Bezel Drawer**:
@@ -21,7 +21,7 @@ The single active priority highlight mode on an incomplete **Big 3** item (`isFo
 _Avoid_: Highlighted task, active pin, spotlight mode
 
 **Status Dots**:
-The live circular indicators rendered in both the macOS menu bar icon and the **Top Bezel Strip** reflecting **Big 3** states (muted lavender for done, luminous iris violet for focusing, ring or dim for pending or empty).
+The live circular indicators rendered inside the **Top Bezel Strip** reflecting **Big 3** states (muted lavender for done, luminous iris violet for focusing, ring or dim for pending or empty).
 _Avoid_: Traffic lights, progress LEDs, indicator dots
 
 **Unified Inbox**:

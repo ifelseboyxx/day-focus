@@ -5,7 +5,11 @@ extension InboxDrawerView {
     var morphingShell: some View {
         let hasActiveReminder = store.primaryActiveReminder != nil
         let isPopped = !uiState.isExpanded && uiState.isReminderPopped && hasActiveReminder
-        let topEarRadius: CGFloat = uiState.isExpanded ? earWidth : DrawerTheme.Metrics.collapsedTopEarRadius
+        let hasUnderNotchContent = uiState.hasCameraHousing && (uiState.underNotchBayHeight > 0 || isPopped)
+        let isSilentNotchIdle = !uiState.isExpanded && uiState.hasCameraHousing && !hasUnderNotchContent && !hasActiveReminder
+        let topEarRadius: CGFloat = uiState.isExpanded
+            ? earWidth
+            : (uiState.hasCameraHousing ? 0 : DrawerTheme.Metrics.collapsedTopEarRadius)
         let bottomRadius: CGFloat = uiState.isExpanded
             ? DrawerTheme.Metrics.expandedBottomRadius
             : (isPopped ? DrawerTheme.Metrics.poppedBottomRadius : DrawerTheme.Metrics.collapsedBottomRadius)
@@ -13,10 +17,12 @@ extension InboxDrawerView {
             topCornerRadius: topEarRadius,
             bottomCornerRadius: bottomRadius
         )
-        let collapsedDisplayWidth = uiState.compactWidth + (isPopped ? uiState.reminderPopExtraWidth : 0)
+        let poppedExtraWidth: CGFloat = (isPopped && !uiState.hasCameraHousing) ? uiState.reminderPopExtraWidth : 0
+        let collapsedDisplayWidth = uiState.compactWidth + poppedExtraWidth
         let collapsedDisplayHeight = uiState.compactHeight + (isPopped ? uiState.reminderPopExtraHeight : 0)
         let targetWidth = uiState.isExpanded ? (drawerWidth + earWidth * 2) : collapsedDisplayWidth
-        let headerHeight = uiState.isExpanded ? max(uiState.compactHeight, DrawerTheme.Metrics.minHeaderHeight) : collapsedDisplayHeight
+        let expandedHeaderHeight = max(uiState.cameraHousingHeight, DrawerTheme.Metrics.minHeaderHeight)
+        let headerHeight = uiState.isExpanded ? expandedHeaderHeight : collapsedDisplayHeight
 
         return VStack(spacing: 0) {
             ZStack {
@@ -40,8 +46,8 @@ extension InboxDrawerView {
                     .animation(
                         motion(
                             uiState.isExpanded
-                                ? .easeOut(duration: 0.26).delay(reduceMotion ? 0 : 0.08)
-                                : .easeIn(duration: 0.12)
+                                ? .easeOut(duration: 0.20).delay(reduceMotion ? 0 : 0.05)
+                                : .easeOut(duration: 0.10)
                         ),
                         value: uiState.isExpanded
                     )
@@ -72,7 +78,7 @@ extension InboxDrawerView {
                             insertion: .opacity
                                 .combined(with: .scale(scale: 0.975, anchor: .top))
                                 .combined(with: .offset(y: -8)) // grid: ok drawer entrance slide
-                                .animation(.easeOut(duration: 0.28).delay(0.07)),
+                                .animation(.easeOut(duration: 0.20).delay(0.04)),
                             removal: .opacity
                                 .animation(DrawerTheme.Motion.collapseFadeEase)
                         )
@@ -80,7 +86,7 @@ extension InboxDrawerView {
             }
         }
         .frame(width: targetWidth, alignment: .top)
-        .background(DrawerTheme.Colors.obsidianBlack)
+        .background(palette.shellBackground)
         .clipShape(shape)
         .overlay(
             shape
@@ -88,43 +94,38 @@ extension InboxDrawerView {
                     LinearGradient(
                         colors: (!uiState.isExpanded && hasActiveReminder)
                             ? [
-                                DrawerTheme.Colors.alertRed.opacity(isPopped ? 0.56 : 0.24),
-                                DrawerTheme.Colors.alertRed.opacity(isPopped ? 0.42 : 0.20),
-                                DrawerTheme.Colors.alertRed.opacity(isPopped ? 0.34 : 0.14)
+                                palette.alertRed.opacity(isPopped ? 0.56 : 0.28),
+                                palette.alertRed.opacity(isPopped ? 0.42 : 0.22),
+                                palette.alertRed.opacity(isPopped ? 0.34 : 0.16)
                             ]
                             : [
-                                Color.white.opacity(
-                                    uiState.isExpanded
-                                        ? DrawerTheme.Colors.borderShellTopExpandedOpacity
-                                        : (uiState.isHoveringTrigger
-                                            ? DrawerTheme.Colors.borderShellHoverOpacity
-                                            : DrawerTheme.Colors.borderShellCollapsedOpacity)
-                                ),
-                                Color.white.opacity(
-                                    uiState.isExpanded
-                                        ? DrawerTheme.Colors.borderShellMidExpandedOpacity
-                                        : DrawerTheme.Colors.borderShellCollapsedOpacity
-                                ),
-                                Color.white.opacity(
-                                    uiState.isExpanded
-                                        ? DrawerTheme.Colors.borderShellBottomExpandedOpacity
-                                        : DrawerTheme.Colors.borderShellCollapsedOpacity
-                                )
+                                uiState.isExpanded
+                                    ? palette.shellBorderTop
+                                    : (isSilentNotchIdle
+                                        ? .clear
+                                        : (uiState.isHoveringTrigger ? palette.shellBorderHover : palette.shellBorderCollapsed)),
+                                uiState.isExpanded
+                                    ? palette.shellBorderMid
+                                    : (isSilentNotchIdle ? .clear : palette.shellBorderCollapsed),
+                                uiState.isExpanded
+                                    ? palette.shellBorderBottom
+                                    : (isSilentNotchIdle ? .clear : palette.shellBorderCollapsed)
                             ],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: (!uiState.isExpanded && hasActiveReminder) ? (isPopped ? 1.0 : 0.7) : 0.6
+                    lineWidth: (!uiState.isExpanded && hasActiveReminder) ? (isPopped ? 1.0 : 0.7) : (palette.isLight ? 0.8 : 0.6)
                 )
         )
         .shadow(
-            color: isPopped ? DrawerTheme.Colors.alertRed.opacity(0.28) : .clear,
-            radius: isPopped ? 10 : 0,
+            color: isPopped
+                ? palette.alertRed.opacity(0.28)
+                : (palette.isLight ? palette.shellShadow : .clear),
+            radius: isPopped ? 10 : (palette.isLight ? (uiState.isExpanded ? 10 : 6) : 0),
             x: 0,
-            y: isPopped ? 3 : 0
+            y: isPopped ? 3 : (palette.isLight ? (uiState.isExpanded ? 4 : 2) : 0)
         )
         .animation(motion(DrawerTheme.Motion.mediumEase), value: store.transientMessage)
-        .animation(motion(DrawerTheme.Motion.interactiveSpring), value: uiState.showArchiveView)
         .offset(x: uiState.collapsedHorizontalOffset) // grid: ok optical top bezel alignment
     }
 
@@ -136,49 +137,50 @@ extension InboxDrawerView {
         let focusLabel = store.collapsedFocusLabel(maxChars: maxFocusChars)
         let showDots = store.settings.showAmbientDots
 
-        return HStack(spacing: 0) {
+        return Group {
             if uiState.hasCameraHousing {
-                let leftBayWidth = uiState.compactLeadingEar + (isPopped ? uiState.reminderPopExtraWidth : 0)
+                VStack(spacing: 0) {
+                    Color.clear
+                        .frame(height: uiState.cameraHousingHeight)
 
-                HStack(spacing: Space.xs) {
-                    if let activeReminder {
-                        let reminderLabel = store.collapsedReminderLabel(maxChars: maxFocusChars) ?? activeReminder.text
-                        let timeLabel = activeReminder.reminderTime.formatted
-                        let stripFontSize: CGFloat = isPopped
-                            ? DrawerTheme.Typography.captionSize
-                            : DrawerTheme.Typography.stripSize
+                    if uiState.underNotchBayHeight > 0 || isPopped {
+                        let bayHeight = uiState.underNotchBayHeight + (isPopped ? uiState.reminderPopExtraHeight : 0)
+                        HStack(spacing: Space.xs) {
+                            if let activeReminder {
+                                let reminderLabel = store.collapsedReminderLabel(maxChars: maxFocusChars) ?? activeReminder.text
+                                let timeLabel = activeReminder.reminderTime.formatted
+                                let stripFontSize: CGFloat = isPopped
+                                    ? DrawerTheme.Typography.captionSize
+                                    : DrawerTheme.Typography.stripSize
 
-                        collapsedReminderLeading(
-                            label: reminderLabel,
-                            isPopped: isPopped,
-                            fontSize: stripFontSize,
-                            truncatesToFit: true
-                        )
-                        collapsedReminderTime(timeLabel, fontSize: stripFontSize)
-                    } else if let focusLabel {
-                        if showDots {
-                            ambientBig3Dots
+                                collapsedReminderLeading(
+                                    label: reminderLabel,
+                                    isPopped: isPopped,
+                                    fontSize: stripFontSize,
+                                    truncatesToFit: true
+                                )
+                                Spacer(minLength: Space.xs)
+                                collapsedReminderTime(timeLabel, fontSize: stripFontSize)
+                            } else if let focusLabel {
+                                if showDots {
+                                    ambientBig3Dots
+                                } else {
+                                    Circle()
+                                        .fill(palette.accent)
+                                        .frame(width: DrawerTheme.Metrics.ambientDotSize, height: DrawerTheme.Metrics.ambientDotSize)
+                                }
+                                Text(focusLabel)
+                                    .font(DrawerTheme.Typography.stripMedium)
+                                    .foregroundStyle(palette.accent)
+                                    .lineLimit(1)
+                                    .truncationMode(.tail)
+                            }
                         }
-                        Text(focusLabel)
-                            .font(DrawerTheme.Typography.stripMedium)
-                            .foregroundStyle(DrawerTheme.Colors.accentViolet)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    } else if showDots {
-                        ambientBig3Dots
-                            .brightness(uiState.isHoveringTrigger ? 0.14 : 0)
+                        .frame(maxWidth: .infinity, alignment: activeReminder != nil ? .leading : .center)
+                        .padding(.horizontal, Space.md)
+                        .frame(height: bayHeight)
                     }
                 }
-                .frame(width: max(0, leftBayWidth - earInset - Space.sm), alignment: .trailing)
-                .padding(.leading, earInset + Space.xs)
-                .padding(.trailing, Space.xs)
-
-                Spacer(minLength: 0)
-                    .frame(width: max(uiState.cameraHousingWidth, 140))
-
-                // Right fillet stays empty and flush with the physical notch edge so menu bar apps stay unobstructed.
-                Spacer(minLength: 0)
-                    .frame(width: uiState.compactTrailingEar)
             } else {
                 HStack(spacing: 0) {
                     if let activeReminder {
@@ -200,13 +202,13 @@ extension InboxDrawerView {
                         if let focusLabel {
                             Text(focusLabel)
                                 .font(DrawerTheme.Typography.stripMedium)
-                                .foregroundStyle(DrawerTheme.Colors.accentViolet)
+                                .foregroundStyle(palette.accent)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         } else {
                             Text(t.todayBadge)
                                 .font(DrawerTheme.Typography.stripMedium)
-                                .foregroundStyle(DrawerTheme.Colors.textSecondary)
+                                .foregroundStyle(palette.textSecondary)
                                 .lineLimit(1)
                         }
 
@@ -245,12 +247,12 @@ extension InboxDrawerView {
         let dotSize: CGFloat = isPopped ? 6 : 4.5 // grid: ok optical dot sizing
         return HStack(spacing: Space.xs) {
             Circle()
-                .fill(DrawerTheme.Colors.alertRed)
+                .fill(palette.alertRed)
                 .frame(width: dotSize, height: dotSize)
-                .shadow(color: DrawerTheme.Colors.alertRed.opacity(0.9), radius: isPopped ? 4.5 : 2.5)
+                .shadow(color: palette.alertRed.opacity(palette.isLight ? 0.35 : 0.9), radius: isPopped ? 4.5 : 2.5)
             Text(label)
                 .font(.system(size: fontSize, weight: .semibold))
-                .foregroundStyle(DrawerTheme.Colors.alertRed)
+                .foregroundStyle(palette.alertRed)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .fixedSize(horizontal: !truncatesToFit, vertical: false)
@@ -261,7 +263,7 @@ extension InboxDrawerView {
         Text(timeLabel)
             .font(.system(size: fontSize, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(DrawerTheme.Colors.alertRed)
+            .foregroundStyle(palette.alertRed)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
     }
@@ -280,16 +282,16 @@ extension InboxDrawerView {
                 Circle()
                     .fill(
                         isDone
-                            ? DrawerTheme.Colors.doneViolet
+                            ? palette.doneAccent
                             : (isFocused
-                                ? DrawerTheme.Colors.accentViolet
-                                : (isActive ? Color.white.opacity(0.28) : Color.white.opacity(0.14)))
+                                ? palette.accent
+                                : (isActive ? palette.ambientDotActive : palette.ambientDotEmpty))
                     )
                     .frame(width: DrawerTheme.Metrics.ambientDotSize, height: DrawerTheme.Metrics.ambientDotSize)
                     .shadow(
                         color: isDone
-                            ? DrawerTheme.Colors.doneViolet.opacity(0.30)
-                            : (isFocused ? DrawerTheme.Colors.accentViolet.opacity(0.85) : .clear),
+                            ? palette.doneAccent.opacity(palette.isLight ? 0.2 : 0.30)
+                            : (isFocused ? palette.accent.opacity(palette.isLight ? 0.35 : 0.85) : .clear),
                         radius: isFocused ? 3.5 : 2.0
                     )
                     .scaleEffect(reduceMotion ? 1.0 : (isFocused ? 1.12 : 1.0))

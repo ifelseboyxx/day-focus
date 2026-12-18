@@ -14,7 +14,9 @@ extension DumpStore {
         checkMidnightRollover()
         guard let parsed = CaptureParser.parse(rawText, forceTodo: forceTodo, lockedKind: lockedKind) else { return nil }
         let now = nowProvider()
-        let resolvedReminder = parsed.kind == .todo ? (parsed.reminderTime ?? reminderTime) : nil
+        let resolvedReminder = parsed.kind == .todo
+            ? (parsed.reminderTime ?? reminderTime)?.normalized(relativeTo: document.activeDateKey)
+            : nil
         let item = InboxItem(
             kind: parsed.kind,
             text: parsed.text,
@@ -69,7 +71,7 @@ extension DumpStore {
             let extracted = ReminderTime.extractAtToken(from: cleaned)
             guard !extracted.text.isEmpty else { return }
             document.inbox[index].text = extracted.text
-            if let newReminder = extracted.reminder {
+            if let newReminder = extracted.reminder?.normalized(relativeTo: document.activeDateKey) {
                 clearDismissedAndTriggered(itemID: id, text: extracted.text, time: newReminder)
                 document.inbox[index].reminderTime = newReminder
             } else if let oldTime, oldText != extracted.text {
@@ -88,17 +90,19 @@ extension DumpStore {
               document.inbox[index].kind == .todo else { return }
         let oldTime = document.inbox[index].reminderTime
         let text = document.inbox[index].text
+        let normalized = time?.normalized(relativeTo: document.activeDateKey)
         if let oldTime {
             clearDismissedAndTriggered(itemID: id, text: text, time: oldTime)
         }
-        if let time {
-            clearDismissedAndTriggered(itemID: id, text: text, time: time)
+        if let normalized {
+            clearDismissedAndTriggered(itemID: id, text: text, time: normalized)
         }
-        document.inbox[index].reminderTime = time
+        document.inbox[index].reminderTime = normalized
         writeActiveMarkdown()
         evaluateReminders(emitTrigger: true)
-        if let time {
-            showMessage(l10n.msgReminderSet(time.formatted))
+        if let normalized {
+            let label = normalized.displayLabel(relativeTo: document.activeDateKey, timeZone: activeTimeZone, l10n: l10n)
+            showMessage(l10n.msgReminderSet(label))
         } else {
             showMessage(l10n.msgReminderCleared)
         }
@@ -163,12 +167,13 @@ extension DumpStore {
         }
         let extracted = ReminderTime.extractAtToken(from: cleaned)
         guard !extracted.text.isEmpty else { return false }
+        let resolvedReminder = (extracted.reminder ?? reminderTime)?.normalized(relativeTo: document.activeDateKey)
         document.big3Items.append(
             Big3Item(
                 text: extracted.text,
                 isDone: false,
                 sourceKind: sourceKind,
-                reminderTime: extracted.reminder ?? reminderTime,
+                reminderTime: resolvedReminder,
                 createdAt: nowProvider()
             )
         )
@@ -187,7 +192,7 @@ extension DumpStore {
         let oldText = document.big3Items[index].text
         let oldTime = document.big3Items[index].reminderTime
         document.big3Items[index].text = extracted.text
-        if let newReminder = extracted.reminder {
+        if let newReminder = extracted.reminder?.normalized(relativeTo: document.activeDateKey) {
             clearDismissedAndTriggered(itemID: id, text: extracted.text, time: newReminder)
             document.big3Items[index].reminderTime = newReminder
         } else if let oldTime, oldText != extracted.text {
@@ -210,17 +215,19 @@ extension DumpStore {
         guard let index = document.big3Items.firstIndex(where: { $0.id == id }) else { return }
         let oldTime = document.big3Items[index].reminderTime
         let text = document.big3Items[index].text
+        let normalized = time?.normalized(relativeTo: document.activeDateKey)
         if let oldTime {
             clearDismissedAndTriggered(itemID: id, text: text, time: oldTime)
         }
-        if let time {
-            clearDismissedAndTriggered(itemID: id, text: text, time: time)
+        if let normalized {
+            clearDismissedAndTriggered(itemID: id, text: text, time: normalized)
         }
-        document.big3Items[index].reminderTime = time
+        document.big3Items[index].reminderTime = normalized
         writeActiveMarkdown()
         evaluateReminders(emitTrigger: true)
-        if let time {
-            showMessage(l10n.msgReminderSet(time.formatted))
+        if let normalized {
+            let label = normalized.displayLabel(relativeTo: document.activeDateKey, timeZone: activeTimeZone, l10n: l10n)
+            showMessage(l10n.msgReminderSet(label))
         } else {
             showMessage(l10n.msgReminderCleared)
         }

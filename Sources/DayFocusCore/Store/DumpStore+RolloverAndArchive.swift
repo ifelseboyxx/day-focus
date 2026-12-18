@@ -123,28 +123,52 @@ extension DumpStore {
     public func acceptMorningCarryover() {
         guard let carryover = document.pendingCarryover else { return }
 
+        func carriedReminder(_ reminder: ReminderTime?) -> ReminderTime? {
+            guard let reminder, let dk = reminder.dateKey, dk >= document.activeDateKey else { return nil }
+            return reminder.normalized(relativeTo: document.activeDateKey)
+        }
+
         for item in carryover.unfinishedBig3 {
+            let keptReminder = carriedReminder(item.reminderTime)
             if document.big3Items.count < 3 {
                 document.big3Items.append(
                     Big3Item(
                         text: item.text,
                         isDone: false,
                         sourceKind: item.sourceKind,
+                        reminderTime: keptReminder,
                         createdAt: nowProvider()
                     )
                 )
             } else {
-                document.inbox.append(InboxItem(kind: .todo, text: item.text, isDone: false, createdAt: nowProvider()))
+                document.inbox.append(
+                    InboxItem(
+                        kind: .todo,
+                        text: item.text,
+                        isDone: false,
+                        reminderTime: keptReminder,
+                        createdAt: nowProvider()
+                    )
+                )
             }
         }
 
         for todo in carryover.unfinishedTodos {
-            document.inbox.append(InboxItem(kind: .todo, text: todo.text, isDone: false, createdAt: todo.createdAt))
+            document.inbox.append(
+                InboxItem(
+                    kind: .todo,
+                    text: todo.text,
+                    isDone: false,
+                    reminderTime: carriedReminder(todo.reminderTime),
+                    createdAt: todo.createdAt
+                )
+            )
         }
 
         document.pendingCarryover = nil
         settings.handledCarryoverDateKey = document.activeDateKey
         writeActiveMarkdown()
+        evaluateReminders(emitTrigger: false)
         onBig3DidChange?()
         showMessage(l10n.msgCarriedOver(carryover.totalCount))
     }

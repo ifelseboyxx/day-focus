@@ -17,6 +17,19 @@ extension InboxDrawerView {
         return CGFloat(35 + (lines - 1) * 18) + 2
     }
 
+    /// Apple rubber-band boundary damping so dragging past list edges resists smoothly.
+    func dampedDragOffset(rawOffset: CGFloat, isAtTop: Bool, isAtBottom: Bool) -> CGFloat {
+        let dimension: CGFloat = 120
+        let constant: CGFloat = 0.45
+        if isAtTop && rawOffset < 0 {
+            return (rawOffset * dimension * constant) / (dimension + constant * abs(rawOffset))
+        }
+        if isAtBottom && rawOffset > 0 {
+            return (rawOffset * dimension * constant) / (dimension + constant * abs(rawOffset))
+        }
+        return rawOffset
+    }
+
     func handleBig3DragChanged(itemID: UUID, value: DragGesture.Value) {
         if draggingBig3ID != itemID {
             disarmDelete()
@@ -26,17 +39,23 @@ extension InboxDrawerView {
             uiState.isDraggingItem = true
         }
 
-        big3DragTranslationY = value.translation.height
-        let effectiveOffset = big3DragTranslationY - big3DragAccumulatedStepY
-
         let items = store.document.big3Items
         guard let currentIndex = items.firstIndex(where: { $0.id == itemID }) else { return }
+
+        let rawEffective = value.translation.height - big3DragAccumulatedStepY
+        let clampedEffective = dampedDragOffset(
+            rawOffset: rawEffective,
+            isAtTop: currentIndex == 0,
+            isAtBottom: currentIndex == items.count - 1
+        )
+        big3DragTranslationY = big3DragAccumulatedStepY + clampedEffective
+        let effectiveOffset = big3DragTranslationY - big3DragAccumulatedStepY
 
         if currentIndex + 1 < items.count {
             let nextItem = items[currentIndex + 1]
             let step = estimatedBig3RowStep(for: nextItem)
             if effectiveOffset > step * 0.55 {
-                withAnimation(DrawerTheme.Motion.reorderSpring) {
+                withAnimation(motion(DrawerTheme.Motion.reorderSpring)) {
                     store.moveBig3(fromID: itemID, toID: nextItem.id, persist: false)
                     big3DragAccumulatedStepY += step
                 }
@@ -50,7 +69,7 @@ extension InboxDrawerView {
             let prevItem = items[currentIndex - 1]
             let step = estimatedBig3RowStep(for: prevItem)
             if effectiveOffset < -step * 0.55 {
-                withAnimation(DrawerTheme.Motion.reorderSpring) {
+                withAnimation(motion(DrawerTheme.Motion.reorderSpring)) {
                     store.moveBig3(fromID: itemID, toID: prevItem.id, persist: false)
                     big3DragAccumulatedStepY -= step
                 }
@@ -62,7 +81,7 @@ extension InboxDrawerView {
 
     func handleBig3DragEnded() {
         let shouldPersist = big3DidReorderDuringDrag
-        withAnimation(DrawerTheme.Motion.reorderSpring) {
+        withAnimation(motion(DrawerTheme.Motion.reorderSpring)) {
             draggingBig3ID = nil
             big3DragTranslationY = 0
             big3DragAccumulatedStepY = 0
@@ -83,17 +102,23 @@ extension InboxDrawerView {
             uiState.isDraggingItem = true
         }
 
-        inboxDragTranslationY = value.translation.height
-        let effectiveOffset = inboxDragTranslationY - inboxDragAccumulatedStepY
-
         let visibleItems = visibleInboxItems
         guard let currentIndex = visibleItems.firstIndex(where: { $0.id == itemID }) else { return }
+
+        let rawEffective = value.translation.height - inboxDragAccumulatedStepY
+        let clampedEffective = dampedDragOffset(
+            rawOffset: rawEffective,
+            isAtTop: currentIndex == 0,
+            isAtBottom: currentIndex == visibleItems.count - 1
+        )
+        inboxDragTranslationY = inboxDragAccumulatedStepY + clampedEffective
+        let effectiveOffset = inboxDragTranslationY - inboxDragAccumulatedStepY
 
         if currentIndex + 1 < visibleItems.count {
             let nextItem = visibleItems[currentIndex + 1]
             let step = estimatedInboxRowStep(for: nextItem)
             if effectiveOffset > step * 0.55 {
-                withAnimation(DrawerTheme.Motion.reorderSpring) {
+                withAnimation(motion(DrawerTheme.Motion.reorderSpring)) {
                     store.moveInboxItem(fromID: itemID, toID: nextItem.id, persist: false)
                     inboxDragAccumulatedStepY += step
                 }
@@ -107,7 +132,7 @@ extension InboxDrawerView {
             let prevItem = visibleItems[currentIndex - 1]
             let step = estimatedInboxRowStep(for: prevItem)
             if effectiveOffset < -step * 0.55 {
-                withAnimation(DrawerTheme.Motion.reorderSpring) {
+                withAnimation(motion(DrawerTheme.Motion.reorderSpring)) {
                     store.moveInboxItem(fromID: itemID, toID: prevItem.id, persist: false)
                     inboxDragAccumulatedStepY -= step
                 }
@@ -119,7 +144,7 @@ extension InboxDrawerView {
 
     func handleInboxDragEnded() {
         let shouldPersist = inboxDidReorderDuringDrag
-        withAnimation(DrawerTheme.Motion.reorderSpring) {
+        withAnimation(motion(DrawerTheme.Motion.reorderSpring)) {
             draggingInboxID = nil
             inboxDragTranslationY = 0
             inboxDragAccumulatedStepY = 0

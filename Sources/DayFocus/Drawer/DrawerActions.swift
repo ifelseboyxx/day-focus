@@ -61,10 +61,10 @@ extension InboxDrawerView {
     }
 
     var activeMentionContext: MentionContext? {
-        if focusTarget == .capture, effectiveTodoMode, (activeCaptureMentionMatch != nil || manualCaptureMentionOpen) {
+        if focusTarget == .capture, effectiveTodoMode, activeCaptureMentionMatch != nil {
             return .capture
         }
-        if focusTarget == .newBig3, (activeBig3MentionMatch != nil || manualBig3MentionOpen) {
+        if focusTarget == .newBig3, activeBig3MentionMatch != nil {
             return .big3
         }
         return activeEditMention?.context
@@ -100,8 +100,8 @@ extension InboxDrawerView {
         if dismissedCaptureMentionText != nil && dismissedCaptureMentionText != newValue {
             dismissedCaptureMentionText = nil
         }
-        if manualCaptureMentionOpen && ReminderTime.activeMention(in: newValue) != nil {
-            manualCaptureMentionOpen = false
+        if editingReminder == .capture && ReminderTime.activeMention(in: newValue) != nil {
+            editingReminder = nil
         }
         resetMentionSelectionAndSync()
     }
@@ -110,8 +110,8 @@ extension InboxDrawerView {
         if dismissedBig3MentionText != nil && dismissedBig3MentionText != newValue {
             dismissedBig3MentionText = nil
         }
-        if manualBig3MentionOpen && ReminderTime.activeMention(in: newValue) != nil {
-            manualBig3MentionOpen = false
+        if editingReminder == .newBig3 && ReminderTime.activeMention(in: newValue) != nil {
+            editingReminder = nil
         }
         resetMentionSelectionAndSync()
     }
@@ -127,13 +127,14 @@ extension InboxDrawerView {
     }
 
     func cancelInlineEditing() {
+        if editingReminder != nil {
+            closeReminderEditor()
+            return
+        }
         withAnimation(motion(DrawerTheme.Motion.quickEase)) {
             isAddingBig3Inline = false
             editingBig3ID = nil
             editingInboxID = nil
-            editingReminder = nil
-            reminderInputText = ""
-            reminderInputInvalid = false
             newBig3Text = ""
         }
         focusTarget = .capture
@@ -142,8 +143,10 @@ extension InboxDrawerView {
     func handleActiveFilterChange() {
         disarmDelete()
         if !effectiveTodoMode {
-            manualCaptureMentionOpen = false
             pendingCaptureReminder = nil
+            if editingReminder == .capture {
+                editingReminder = nil
+            }
         }
         syncMentionUIState()
     }
@@ -153,9 +156,7 @@ extension InboxDrawerView {
             focusTarget = .capture
             return
         }
-        withAnimation(motion(DrawerTheme.Motion.quickEase)) {
-            isTodoMode.toggle()
-        }
+        isTodoMode.toggle()
         focusTarget = .capture
     }
 
@@ -180,12 +181,6 @@ extension InboxDrawerView {
             store.updateBig3(id: id, text: editingBig3Text)
             editingBig3ID = nil
         }
-        if newValue != .capture {
-            manualCaptureMentionOpen = false
-        }
-        if newValue != .newBig3 {
-            manualBig3MentionOpen = false
-        }
         syncMentionUIState()
     }
 
@@ -209,11 +204,9 @@ extension InboxDrawerView {
         focusTarget = nil
         editingBig3ID = nil
         editingInboxID = nil
+        reminderFocusTask?.cancel()
+        reminderFocusTask = nil
         editingReminder = nil
-        reminderInputText = ""
-        reminderInputInvalid = false
-        manualCaptureMentionOpen = false
-        manualBig3MentionOpen = false
         dismissedCaptureMentionText = nil
         dismissedBig3MentionText = nil
         mentionUserNavigated = false
@@ -222,6 +215,9 @@ extension InboxDrawerView {
         isAddingBig3Inline = false
         resetAllDragStates()
         syncedArchiveItemIDs.removeAll()
+        lingeringHideTasks.values.forEach { $0.cancel() }
+        lingeringHideTasks.removeAll()
+        lingeringDoneInboxIDs.removeAll()
         disarmDelete()
         uiState.isDraggingItem = false
         uiState.isEditingInline = false
@@ -236,31 +232,31 @@ extension InboxDrawerView {
         onCancel: @escaping () -> Void
     ) -> some View {
         HStack(spacing: Space.xs) {
-            Button(action: onConfirm) {
-                Text(confirmLabel)
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                    .foregroundStyle(Color.white.opacity(0.96))
-                    .padding(.horizontal, Space.sm)
-                    .padding(.vertical, 2)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                            .fill(DrawerTheme.Colors.deleteRed.opacity(0.86))
-                    )
-            }
-            .buttonStyle(.plain)
+                    Button(action: onConfirm) {
+                        Text(confirmLabel)
+                            .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.96))
+                            .padding(.horizontal, Space.sm)
+                            .frame(minHeight: Space.xl)
+                            .background(
+                                RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
+                                    .fill(palette.deleteRed.opacity(0.88))
+                            )
+                    }
+                    .buttonStyle(.plain)
 
-            Button(action: onCancel) {
-                Text(t.cancelButton)
-                    .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                    .foregroundStyle(DrawerTheme.Colors.textSecondary)
-                    .padding(.horizontal, Space.sm)
-                    .padding(.vertical, 2)
-                    .background(
-                        RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                            .fill(Color.white.opacity(DrawerTheme.Colors.surfacePillOpacity))
-                    )
-            }
-            .buttonStyle(.plain)
+                    Button(action: onCancel) {
+                        Text(t.cancelButton)
+                            .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
+                            .foregroundStyle(palette.textSecondary)
+                            .padding(.horizontal, Space.sm)
+                            .frame(minHeight: Space.xl)
+                            .background(
+                                RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
+                                    .fill(palette.surfacePill)
+                            )
+                    }
+                    .buttonStyle(.plain)
         }
     }
 
@@ -323,7 +319,6 @@ extension InboxDrawerView {
             captureText = ReminderMentionHelper.removingMentionToken(from: captureText)
             withAnimation(motion(DrawerTheme.Motion.quickEase)) {
                 pendingCaptureReminder = suggestion.time
-                manualCaptureMentionOpen = false
                 dismissedCaptureMentionText = nil
             }
             uiState.hasActiveDraftText = !captureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pendingCaptureReminder != nil
@@ -333,7 +328,6 @@ extension InboxDrawerView {
             newBig3Text = ReminderMentionHelper.removingMentionToken(from: newBig3Text)
             withAnimation(motion(DrawerTheme.Motion.quickEase)) {
                 pendingBig3Reminder = suggestion.time
-                manualBig3MentionOpen = false
                 dismissedBig3MentionText = nil
             }
             focusTarget = .newBig3
@@ -369,12 +363,10 @@ extension InboxDrawerView {
     func dismissActiveMention() {
         switch activeMentionContext {
         case .capture:
-            manualCaptureMentionOpen = false
             if ReminderTime.activeMention(in: captureText) != nil {
                 dismissedCaptureMentionText = captureText
             }
         case .big3:
-            manualBig3MentionOpen = false
             if ReminderTime.activeMention(in: newBig3Text) != nil {
                 dismissedBig3MentionText = newBig3Text
             }
@@ -383,8 +375,7 @@ extension InboxDrawerView {
         case .editInbox:
             dismissedEditMentionText = editingInboxText
         case nil:
-            manualCaptureMentionOpen = false
-            manualBig3MentionOpen = false
+            break
         }
         mentionUserNavigated = false
         syncMentionUIState()
@@ -402,7 +393,9 @@ extension InboxDrawerView {
         ) else { return }
         captureText = ""
         pendingCaptureReminder = nil
-        manualCaptureMentionOpen = false
+        if editingReminder == .capture {
+            editingReminder = nil
+        }
         dismissedCaptureMentionText = nil
         uiState.hasActiveDraftText = false
         syncMentionUIState()
@@ -410,13 +403,22 @@ extension InboxDrawerView {
     }
 
     func lingerThenHideCompleted(_ id: UUID) {
+        lingeringHideTasks[id]?.cancel()
         lingeringDoneInboxIDs.insert(id)
-        Task { @MainActor in
+        lingeringHideTasks[id] = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(900))
+            guard !Task.isCancelled else { return }
+            lingeringHideTasks.removeValue(forKey: id)
             withAnimation(motion(DrawerTheme.Motion.fadeEase)) {
                 _ = lingeringDoneInboxIDs.remove(id)
             }
         }
+    }
+
+    func cancelLingerHide(for id: UUID) {
+        lingeringHideTasks[id]?.cancel()
+        lingeringHideTasks.removeValue(forKey: id)
+        lingeringDoneInboxIDs.remove(id)
     }
 
     func performCompletionFeedback() {

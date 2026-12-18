@@ -20,7 +20,7 @@ Run the release-grade verification gate before opening a pull request:
 
 ## Customizing Styles and Features
 
-- **Visual tokens**: Edit `Sources/DayFocus/Theme/DrawerTheme.swift` (and `Sources/DayFocus/Theme/StatusDotPalette.swift` for AppKit menu bar dot colors) to adjust palette, typography, metrics, or spring curves. Keep `DrawerTheme.swift` importing only `SwiftUI`.
+- **Visual tokens**: Edit `Sources/DayFocus/Theme/DrawerTheme.swift` (and `Sources/DayFocus/Theme/MenuBarIcon.swift` for the monochrome AppKit menu bar template glyph) to adjust palette, typography, metrics, or spring curves. Keep `DrawerTheme.swift` importing only `SwiftUI`.
 - **UI features**: Add or update drawer components under `Sources/DayFocus/Drawer/`.
 - **Core logic**: Keep Markdown parsing, storage rules, localization, and model types pure inside `Sources/DayFocusCore/` with zero `AppKit`, `SwiftUI`, `Carbon`, or `ServiceManagement` imports.
 

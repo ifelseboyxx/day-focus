@@ -31,6 +31,10 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
     var hoverExitTask: Task<Void, Never>?
     var collapseShrinkTask: Task<Void, Never>?
     var reminderPopTask: Task<Void, Never>?
+    var expandSpringTask: Task<Void, Never>?
+    var expandFocusTask: Task<Void, Never>?
+    var expandReloadTask: Task<Void, Never>?
+    var resignCollapseTask: Task<Void, Never>?
 
     let onOpenSettings: @MainActor () -> Void
     let drawerWidth: CGFloat = DrawerTheme.Metrics.drawerWidth
@@ -71,7 +75,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    func expand(source: DrawerOpenSource) {
+    private func cancelTransitionTasks() {
         hoverDwellTask?.cancel()
         hoverDwellTask = nil
         hoverExitTask?.cancel()
@@ -80,7 +84,20 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         collapseShrinkTask = nil
         reminderPopTask?.cancel()
         reminderPopTask = nil
+        expandSpringTask?.cancel()
+        expandSpringTask = nil
+        expandFocusTask?.cancel()
+        expandFocusTask = nil
+        expandReloadTask?.cancel()
+        expandReloadTask = nil
+        resignCollapseTask?.cancel()
+        resignCollapseTask = nil
+    }
+
+    func expand(source: DrawerOpenSource) {
+        cancelTransitionTasks()
         uiState.isReminderPopped = false
+        panel.ignoresMouseEvents = false
 
         store.checkMidnightRollover()
         store.evaluateReminders(emitTrigger: false)
@@ -109,9 +126,9 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
             earWidth: earWidth
         )
 
-        uiState.collapsedHorizontalOffset = reduceMotion ? 0 : (compactFrame.midX - expandedFrame.midX)
         let needsFrameResize = panel.frame != expandedFrame
         if needsFrameResize {
+            uiState.collapsedHorizontalOffset = reduceMotion ? 0 : (compactFrame.midX - expandedFrame.midX)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             panel.pinnedTargetFrame = expandedFrame
@@ -125,7 +142,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
             panel.makeKeyAndOrderFront(nil)
         }
 
-        let triggerSpring: @MainActor @Sendable () -> Void = { [weak self] in
+        let triggerSpring: @MainActor () -> Void = { [weak self] in
             guard let self else { return }
             let expandAnim = self.reduceMotion ? DrawerTheme.Motion.reduceMotionEase : DrawerTheme.Motion.expandSpring
             withAnimation(expandAnim) {
@@ -139,35 +156,39 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
                 self.uiState.focusCaptureTrigger += 1
             }
             if source == .hover && !self.reduceMotion {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.34, execute: triggerFocus)
+                self.expandFocusTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(260))
+                    guard self != nil, !Task.isCancelled else { return }
+                    triggerFocus()
+                }
             } else {
                 triggerFocus()
             }
             self.syncMouseMoveMonitorState()
 
-            // Belt-and-suspenders disk refresh strictly after the animation settles.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.48) { [weak self] in
-                guard let self, self.uiState.isExpanded else { return }
+            self.expandReloadTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(380))
+                guard let self, !Task.isCancelled, self.uiState.isExpanded else { return }
                 self.store.reloadFromDisk(force: false)
             }
         }
 
         if needsFrameResize {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.016, execute: triggerSpring)
+            expandSpringTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(16))
+                guard self != nil, !Task.isCancelled else { return }
+                triggerSpring()
+            }
         } else {
             triggerSpring()
         }
     }
 
     func collapse() {
-        hoverDwellTask?.cancel()
-        hoverDwellTask = nil
-        hoverExitTask?.cancel()
-        hoverExitTask = nil
-        collapseShrinkTask?.cancel()
-        collapseShrinkTask = nil
+        let hadPendingExpand = expandSpringTask != nil
+        cancelTransitionTasks()
 
-        guard uiState.isExpanded else { return }
+        guard uiState.isExpanded || hadPendingExpand else { return }
 
         let targetOffset: CGFloat = if !reduceMotion, let metrics = currentMetrics {
             metrics.compactFrame(widths: currentCollapsedSideWidths()).midX - metrics.expandedFrame(
@@ -188,10 +209,11 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         }
 
         panel.allowsKeyActivation = false
+        panel.ignoresMouseEvents = true
         panel.resignKey()
         syncMouseMoveMonitorState()
 
-        let shrinkDelay = reduceMotion ? 150 : 420
+        let shrinkDelay = reduceMotion ? 140 : 300
         collapseShrinkTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(shrinkDelay))
             guard let self, !Task.isCancelled, !self.uiState.isExpanded else { return }
@@ -217,10 +239,8 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
             return
         }
 
-        reminderPopTask?.cancel()
-        reminderPopTask = nil
-        collapseShrinkTask?.cancel()
-        collapseShrinkTask = nil
+        cancelTransitionTasks()
+        panel.ignoresMouseEvents = false
 
         if let screen = currentScreen ?? TopBezelGeometry.targetScreen() ?? NSScreen.main ?? NSScreen.screens.first {
             applyScreenMetrics(screen)
@@ -345,15 +365,11 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
                 return true
             }
             if self.uiState.selectedArchiveDateKey != nil {
-                withAnimation(DrawerTheme.Motion.mediumEase) {
-                    self.uiState.selectedArchiveDateKey = nil
-                }
+                self.uiState.selectedArchiveDateKey = nil
                 return true
             }
             if self.uiState.showArchiveView {
-                withAnimation(DrawerTheme.Motion.mediumEase) {
-                    self.uiState.showArchiveView = false
-                }
+                self.uiState.showArchiveView = false
                 return true
             }
             self.collapse()
@@ -423,11 +439,9 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
                 }
                 return self.store.undoLastAction()
             case "b":
-                withAnimation(self.reduceMotion ? DrawerTheme.Motion.reduceMotionEase : DrawerTheme.Motion.mediumEase) {
-                    self.uiState.showArchiveView.toggle()
-                    if !self.uiState.showArchiveView {
-                        self.uiState.selectedArchiveDateKey = nil
-                    }
+                self.uiState.showArchiveView.toggle()
+                if !self.uiState.showArchiveView {
+                    self.uiState.selectedArchiveDateKey = nil
                 }
                 return true
             case "p":

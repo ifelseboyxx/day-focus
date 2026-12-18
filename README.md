@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v1.0.1%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="Download v1.0.1 DMG" />
+      <img src="https://img.shields.io/badge/Download-v1.1.0%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="Download v1.1.0 DMG" />
     </a>
   </p>
 
@@ -48,8 +48,8 @@ Most note and task apps pull you into folders, tags, and heavy workspaces just t
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>Three-State Status Dots</h3>
-      <p>Both the menu bar icon and Top Bezel Strip render live <code>• • •</code> indicators: luminous iris violet for focusing, calm muted lavender for done, and quiet dim for pending, with near-zero idle CPU.</p>
+      <h3>Compact Menu Bar & Quiet Notch</h3>
+      <p>A square monochrome template icon sits unobtrusively in the macOS menu bar while the Top Bezel Strip stays flush inside MacBook camera notches—never covering app menus or status icons—with near-zero idle CPU.</p>
     </td>
     <td width="50%" valign="top">
       <h3>Pure Markdown & Vault Ready</h3>
@@ -97,7 +97,7 @@ type: day-focus
 
 ## Install
 
-1. Download **`DayFocus-1.0.1-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
+1. Download **`DayFocus-1.1.0-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
 2. Open the `.dmg` and drag **DayFocus.app** into **Applications**.
 3. Launch **DayFocus** (unsigned or ad-hoc CI builds may require approving the app under **System Settings -> Privacy & Security** on first launch).
 
@@ -125,7 +125,7 @@ type: day-focus
 
 ## Customize Styles and Features
 
-- **Visual Theme**: All colors, metrics, typography, and spring animations live in [Sources/DayFocus/Theme/DrawerTheme.swift](Sources/DayFocus/Theme/DrawerTheme.swift) (pure SwiftUI, paired with `StatusDotPalette.swift` for AppKit menu bar dots).
+- **Visual Theme**: All colors, metrics, typography, and spring animations live in [Sources/DayFocus/Theme/DrawerTheme.swift](Sources/DayFocus/Theme/DrawerTheme.swift) (pure SwiftUI, paired with `MenuBarIcon.swift` for the monochrome AppKit menu bar glyph).
 - **Modular UI**: Drawer panels, **Big 3** rows, **Unified Inbox**, archive browser, and reminder popovers are separated under `Sources/DayFocus/Drawer/`.
 - **Pure Core**: Parsing, **Daily Markdown** codecs, **Routine Template** rules, **Morning Whisper** carryover, and storage sync live in `Sources/DayFocusCore/` with zero UI framework imports.
 

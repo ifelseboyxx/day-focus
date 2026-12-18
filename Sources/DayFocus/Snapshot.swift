@@ -9,7 +9,9 @@ enum Snapshot {
     static func runIfRequested(
         store: DumpStore,
         panelController: DrawerPanelController,
-        openSettings: @escaping @MainActor (SettingsTab) -> NSWindow?
+        openSettings: @escaping @MainActor (SettingsTab) -> NSWindow?,
+        openAbout: @escaping @MainActor () -> NSWindow?,
+        syncTheme: @escaping @MainActor () -> Void = {}
     ) {
         let env = ProcessInfo.processInfo.environment
         guard let dir = env["APP_SNAPSHOT"], !dir.isEmpty else { return }
@@ -55,7 +57,32 @@ enum Snapshot {
                 panelController.uiState.isPinned = true
                 panelController.expand(source: .shortcut)
                 try? await Task.sleep(for: .seconds(0.7))
+
+                NSApp.appearance = NSAppearance(named: .aqua)
+                try? await Task.sleep(for: .seconds(0.35))
+                capture(to: "\(dir)/bezel-expanded-light.png", window: panel)
+
+                panelController.uiState.openReminderEditorTrigger += 1
+                try? await Task.sleep(for: .seconds(0.4))
+                capture(to: "\(dir)/bezel-calendar-light.png", window: panel)
+                panelController.uiState.cancelInlineEditTrigger += 1
+                try? await Task.sleep(for: .seconds(0.25))
+
+                panelController.uiState.showArchiveView = true
+                try? await Task.sleep(for: .seconds(0.4))
+                capture(to: "\(dir)/bezel-archive-light.png", window: panel)
+                panelController.uiState.showArchiveView = false
+                try? await Task.sleep(for: .seconds(0.25))
+
+                NSApp.appearance = NSAppearance(named: .darkAqua)
+                try? await Task.sleep(for: .seconds(0.35))
                 capture(to: "\(dir)/bezel-expanded-dark.png", window: panel)
+
+                panelController.uiState.openReminderEditorTrigger += 1
+                try? await Task.sleep(for: .seconds(0.4))
+                capture(to: "\(dir)/bezel-calendar-dark.png", window: panel)
+                panelController.uiState.cancelInlineEditTrigger += 1
+                try? await Task.sleep(for: .seconds(0.25))
 
                 if let targetItem = store.document.inbox.last {
                     store.deleteInboxItem(targetItem.id)
@@ -70,22 +97,96 @@ enum Snapshot {
                 capture(to: "\(dir)/bezel-archive-dark.png", window: panel)
 
                 panelController.uiState.showArchiveView = false
+                try? await Task.sleep(for: .seconds(0.25))
+
+                // Multi-theme verification captures across contrasting Light and Dark presets,
+                // keeping composer focused so active cursor & tint colors are verified visually.
+                store.settings.theme = .warmPaper
+                NSApp.appearance = NSAppearance(named: .aqua)
+                syncTheme()
+                panelController.uiState.focusCaptureTrigger += 1
+                try? await Task.sleep(for: .seconds(0.4))
+                capture(to: "\(dir)/bezel-theme-warmpaper-light.png", window: panel)
+
+                NSApp.appearance = NSAppearance(named: .darkAqua)
+                syncTheme()
+                try? await Task.sleep(for: .seconds(0.35))
+                capture(to: "\(dir)/bezel-theme-warmpaper-dark.png", window: panel)
+
+                store.settings.theme = .slateOcean
+                NSApp.appearance = NSAppearance(named: .aqua)
+                syncTheme()
+                panelController.uiState.focusCaptureTrigger += 1
+                try? await Task.sleep(for: .seconds(0.4))
+                capture(to: "\(dir)/bezel-theme-slateocean-light.png", window: panel)
+
+                store.settings.theme = .forestSage
+                NSApp.appearance = NSAppearance(named: .darkAqua)
+                syncTheme()
+                try? await Task.sleep(for: .seconds(0.35))
+                capture(to: "\(dir)/bezel-theme-forestsage-dark.png", window: panel)
+
+                store.settings.theme = .monochrome
+                NSApp.appearance = NSAppearance(named: .darkAqua)
+                syncTheme()
+                panelController.uiState.openReminderEditorTrigger += 1
+                try? await Task.sleep(for: .seconds(0.4))
+                capture(to: "\(dir)/bezel-theme-monochrome-dark.png", window: panel)
+                panelController.uiState.cancelInlineEditTrigger += 1
+                try? await Task.sleep(for: .seconds(0.25))
+
+                store.settings.theme = .violet
+                syncTheme()
                 panelController.uiState.isPinned = false
                 panelController.collapse()
                 try? await Task.sleep(for: .seconds(0.4))
             }
 
             if pages == nil || pages?.contains("settings") == true {
-                NSApp.activate(ignoringOtherApps: true)
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    syncTheme()
                     for tab in SettingsTab.allCases {
                         GridProbes.shared.reset()
+                        NSApp.activate(ignoringOtherApps: true)
                         let win = openSettings(tab)
                         win?.makeKeyAndOrderFront(nil)
                         try? await Task.sleep(for: .seconds(0.55))
                         capture(to: "\(dir)/settings-\(tab.rawValue)-\(mode).png", window: win)
                     }
+                }
+
+                // Non-violet Settings regression captures proving toolbar, checkboxes, slider, and pickers recolor.
+                let themedSettingsChecks: [(AppTheme, NSAppearance.Name, SettingsTab, String)] = [
+                    (.warmPaper, .aqua, .appearance, "settings-appearance-warmpaper-light"),
+                    (.forestSage, .darkAqua, .appearance, "settings-appearance-forestsage-dark"),
+                    (.monochrome, .darkAqua, .general, "settings-general-monochrome-dark")
+                ]
+                for (theme, appearanceName, tab, filename) in themedSettingsChecks {
+                    GridProbes.shared.reset()
+                    store.settings.theme = theme
+                    NSApp.appearance = NSAppearance(named: appearanceName)
+                    syncTheme()
+                    NSApp.activate(ignoringOtherApps: true)
+                    let win = openSettings(tab)
+                    win?.makeKeyAndOrderFront(nil)
+                    try? await Task.sleep(for: .seconds(0.55))
+                    capture(to: "\(dir)/\(filename).png", window: win)
+                }
+                store.settings.theme = .violet
+                syncTheme()
+            }
+
+            if pages == nil || pages?.contains("about") == true {
+                for mode in ["light", "dark"] {
+                    NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)
+                    GridProbes.shared.reset()
+                    let win = openAbout()
+                    NSApp.activate(ignoringOtherApps: true)
+                    win?.makeKeyAndOrderFront(nil)
+                    try? await Task.sleep(for: .seconds(0.5))
+                    capture(to: "\(dir)/about-\(mode).png", window: win)
+                    win?.close()
                 }
             }
 

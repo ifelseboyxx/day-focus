@@ -242,7 +242,10 @@ struct UndoAndEdgeFixTests {
     func l10nExtrasCoverage() {
         for lang in [ResolvedLanguage.zhHans, .zhHant, .en] {
             let t = L10n(resolved: lang)
-            #expect(t.todayBadge == "Today")
+            #expect(t.todayBadge == (lang == .en ? "Today" : "今日"))
+            #expect(!t.todayShort.isEmpty)
+            #expect(!t.tomorrowShort.isEmpty)
+            #expect(!t.dayAfterTomorrowShort.isEmpty)
             #expect(!t.undoButton.isEmpty)
             #expect(!t.shortcutsTabTitle.isEmpty)
             #expect(!t.toNoteAction.isEmpty)

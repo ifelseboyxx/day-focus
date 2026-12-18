@@ -41,13 +41,14 @@ public struct BezelCollapsedEars: Sendable, Equatable {
 /// Pure geometry calculator for collapsed, popped, and expanded top-bezel frames.
 public struct BezelStripMetrics: Sendable, Equatable {
     public static let collapsedEarInset: Double = 8
-    public static let notchTrailingEarWidth: Double = 8
+    public static let notchTrailingEarWidth: Double = 0
     public static let dotsWidth: Double = 26
-    public static let minNotchLeadingEar: Double = 44
-    public static let maxNotchLeadingEar: Double = 168
+    public static let minNotchLeadingEar: Double = 0
+    public static let maxNotchLeadingEar: Double = 0
+    public static let notchUnderBayHeight: Double = 24
     public static let defaultExpandedDrawerWidth: Double = 440
     public static let defaultExpandedEarWidth: Double = 14
-    public static let defaultExpandedCanvasHeight: Double = 580
+    public static let defaultExpandedCanvasHeight: Double = 720
 
     public let screenFrame: BezelRect
     public let visibleFrame: BezelRect
@@ -55,6 +56,7 @@ public struct BezelStripMetrics: Sendable, Equatable {
     public let hasCameraHousing: Bool
     public let auxiliaryLeftWidth: Double
     public let auxiliaryRightWidth: Double
+    public let notchMinX: Double
 
     public init(
         screenFrame: BezelRect,
@@ -62,7 +64,8 @@ public struct BezelStripMetrics: Sendable, Equatable {
         cameraHousingSize: BezelSize,
         hasCameraHousing: Bool,
         auxiliaryLeftWidth: Double? = nil,
-        auxiliaryRightWidth: Double? = nil
+        auxiliaryRightWidth: Double? = nil,
+        notchMinX: Double? = nil
     ) {
         self.screenFrame = screenFrame
         self.visibleFrame = visibleFrame
@@ -71,8 +74,12 @@ public struct BezelStripMetrics: Sendable, Equatable {
         let fallbackSide = hasCameraHousing
             ? max(0, (screenFrame.width - cameraHousingSize.width) / 2)
             : screenFrame.width / 2
-        self.auxiliaryLeftWidth = auxiliaryLeftWidth ?? fallbackSide
+        let resolvedLeft = auxiliaryLeftWidth ?? fallbackSide
+        self.auxiliaryLeftWidth = resolvedLeft
         self.auxiliaryRightWidth = auxiliaryRightWidth ?? fallbackSide
+        self.notchMinX = notchMinX ?? (hasCameraHousing
+            ? (screenFrame.x + resolvedLeft)
+            : (screenFrame.midX - cameraHousingSize.width / 2))
     }
 
     public var menuBarHeight: Double {
@@ -90,31 +97,37 @@ public struct BezelStripMetrics: Sendable, Equatable {
         return menuBarHeight
     }
 
-    /// Computes asymmetric collapsed side widths on notched Macs so the right wing stays flush
-    /// with the physical camera housing and never blocks right-side status bar icons.
+    public func underNotchBayHeight(
+        focusLabelWidth: Double = 0,
+        reminderLabelWidth: Double = 0,
+        reminderTimeWidth: Double = 0
+    ) -> Double {
+        guard hasCameraHousing else { return 0 }
+        let hasActiveContent = focusLabelWidth > 0 || reminderLabelWidth > 0 || reminderTimeWidth > 0
+        return hasActiveContent ? Self.notchUnderBayHeight : 0
+    }
+
+    public func compactHeight(
+        focusLabelWidth: Double = 0,
+        reminderLabelWidth: Double = 0,
+        reminderTimeWidth: Double = 0
+    ) -> Double {
+        compactHeight + underNotchBayHeight(
+            focusLabelWidth: focusLabelWidth,
+            reminderLabelWidth: reminderLabelWidth,
+            reminderTimeWidth: reminderTimeWidth
+        )
+    }
+
+    /// On notched Macs, keep both side wings at 0 so the strip never overlaps left app menus
+    /// or right status bar items; active focus and due reminders extend downward under the notch.
     public func collapsedEarWidths(
         focusLabelWidth: Double = 0,
         reminderLabelWidth: Double = 0,
         reminderTimeWidth: Double = 0
     ) -> BezelCollapsedEars {
         if hasCameraHousing {
-            let maxSafeLeftEar = max(Self.minNotchLeadingEar, min(Self.maxNotchLeadingEar, auxiliaryLeftWidth - 88))
-            let neededLeftEar: Double
-            if reminderTimeWidth > 0 || reminderLabelWidth > 0 {
-                let timePart = reminderTimeWidth > 0 ? ceil(reminderTimeWidth) + 5 : 0
-                let labelPart = reminderLabelWidth > 0 ? ceil(reminderLabelWidth) : 0
-                // Collapsed ear inset (8) + left inner pad (4) + red dot (5) + dot gap (5) + notch gap (4)
-                neededLeftEar = max(Self.minNotchLeadingEar, 26 + timePart + labelPart)
-            } else if focusLabelWidth > 0 {
-                // Collapsed ear inset (8) + left inner pad (6) + dots (26) + gap (6) + focus text + notch gap (6)
-                neededLeftEar = max(Self.minNotchLeadingEar, ceil(focusLabelWidth) + 52)
-            } else {
-                neededLeftEar = Self.minNotchLeadingEar
-            }
-            return BezelCollapsedEars(
-                leading: min(neededLeftEar, maxSafeLeftEar),
-                trailing: Self.notchTrailingEarWidth
-            )
+            return BezelCollapsedEars(leading: 0, trailing: 0)
         }
 
         let contentSide = ceil(max(focusLabelWidth, max(reminderLabelWidth, 0)))
@@ -129,14 +142,14 @@ public struct BezelStripMetrics: Sendable, Equatable {
         reminderLabelWidth: Double = 0,
         reminderTimeWidth: Double = 0
     ) -> Double {
+        if hasCameraHousing {
+            return cameraHousingSize.width
+        }
         let ears = collapsedEarWidths(
             focusLabelWidth: focusLabelWidth,
             reminderLabelWidth: reminderLabelWidth,
             reminderTimeWidth: reminderTimeWidth
         )
-        if hasCameraHousing {
-            return ears.leading + cameraHousingSize.width + ears.trailing
-        }
         return ears.leading + ears.trailing
     }
 
@@ -145,17 +158,18 @@ public struct BezelStripMetrics: Sendable, Equatable {
         reminderLabelWidth: Double = 0,
         reminderTimeWidth: Double = 0
     ) -> BezelRect {
-        let ears = collapsedEarWidths(
+        let width = compactWidth(
             focusLabelWidth: focusLabelWidth,
             reminderLabelWidth: reminderLabelWidth,
             reminderTimeWidth: reminderTimeWidth
         )
-        let width = hasCameraHousing
-            ? (ears.leading + cameraHousingSize.width + ears.trailing)
-            : (ears.leading + ears.trailing)
-        let height = compactHeight
+        let height = compactHeight(
+            focusLabelWidth: focusLabelWidth,
+            reminderLabelWidth: reminderLabelWidth,
+            reminderTimeWidth: reminderTimeWidth
+        )
         let originX: Double = if hasCameraHousing {
-            screenFrame.midX - cameraHousingSize.width / 2 - ears.leading
+            notchMinX
         } else {
             screenFrame.midX - width / 2
         }
@@ -174,11 +188,11 @@ public struct BezelStripMetrics: Sendable, Equatable {
         extraHeight: Double = 14
     ) -> BezelRect {
         let maxAvailableWidth = screenFrame.width - 40
-        let width = min(compactFrame.width + extraWidth, maxAvailableWidth)
-        let height = compactHeight + extraHeight
+        let appliedExtraWidth = hasCameraHousing ? 0 : extraWidth
+        let width = min(compactFrame.width + appliedExtraWidth, maxAvailableWidth)
+        let height = compactFrame.height + extraHeight
         let originX: Double = if hasCameraHousing {
-            // Keep right edge flush against the hardware notch; grow leftward only
-            max(screenFrame.x + 20, compactFrame.maxX - width)
+            compactFrame.x
         } else {
             screenFrame.midX - width / 2
         }
@@ -218,10 +232,10 @@ public struct BezelStripMetrics: Sendable, Equatable {
             reminderLabelWidth: reminderLabelWidth,
             reminderTimeWidth: reminderTimeWidth
         )
-        let triggerHeight = max(compactHeight + 4, 30)
+        let triggerHeight = max(compact.height + 4, 30)
         let originY = screenFrame.maxY - triggerHeight
         if hasCameraHousing {
-            // Trigger across left wing and hardware camera notch; keep right edge strict so status icons do not open it
+            // Strictly match the physical camera notch width so adjacent menu bar items never trigger it.
             return BezelRect(
                 x: compact.x,
                 y: originY,

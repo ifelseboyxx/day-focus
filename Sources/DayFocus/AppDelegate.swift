@@ -8,20 +8,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelController: DrawerPanelController!
     private var hotKeyManager: GlobalHotKeyManager!
     private var statusItem: NSStatusItem!
-    private var settingsWindow: NSWindow?
+    private var settingsWindowController: SettingsWindowController?
     private var updateController: UpdateController!
     private let settingsWindowState = SettingsWindowState()
+    private let themeWindowSync = ThemeWindowSync()
     private var dayChangeObserver: Any?
     private var wakeObserver: Any?
     private var reminderTimer: Timer?
-    private enum StatusDotState: Equatable {
-        case done
-        case focused
-        case pending
-        case empty
-    }
-    private var lastIconSignature: [StatusDotState]?
-    private var themeChangeObserver: Any?
+    private var lastIconHasDueReminder: Bool?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -29,6 +23,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         store = DumpStore()
         SeedData.seedIfRequested(store: store)
+        applyAppAppearance()
+        applyTheme()
         panelController = DrawerPanelController(store: store) { [weak self] in
             self?.openSettingsWindow()
         }
@@ -59,18 +55,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         if ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil {
-            Snapshot.runIfRequested(store: store, panelController: panelController) { [weak self] tab in
-                self?.openSettingsWindow(tab: tab)
-                return self?.settingsWindow
-            }
+            Snapshot.runIfRequested(
+                store: store,
+                panelController: panelController,
+                openSettings: { [weak self] tab in
+                    self?.openSettingsWindow(tab: tab)
+                },
+                openAbout: { [weak self] in
+                    self?.openAboutPanel()
+                },
+                syncTheme: { [weak self] in
+                    self?.applyTheme()
+                }
+            )
             return
         }
 
         if CommandLine.arguments.contains("--selftest") {
-            AppSelfCheck.run(store: store, panelController: panelController) { [weak self] tab in
-                self?.openSettingsWindow(tab: tab)
-                return self?.settingsWindow
-            }
+            AppSelfCheck.run(
+                store: store,
+                panelController: panelController,
+                openSettings: { [weak self] tab in
+                    self?.openSettingsWindow(tab: tab)
+                },
+                openAbout: { [weak self] in
+                    self?.openAboutPanel()
+                },
+                syncTheme: { [weak self] in
+                    self?.applyTheme()
+                }
+            )
             return
         }
 
@@ -94,6 +108,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: AppMetadata.appName)
+        appMenu.addItem(withTitle: "About \(AppMetadata.appName)", action: #selector(menuOpenAbout), keyEquivalent: "")
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Settings…", action: #selector(menuOpenSettings), keyEquivalent: ",")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit \(AppMetadata.appName)", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -122,105 +138,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func setupStatusItem() {
-        statusItem = NSStatusBar.system.statusItem(withLength: 30)
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
             button.target = self
             button.action = #selector(handleStatusBarClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
             button.toolTip = AppMetadata.appName
         }
-
-        // Observe system light/dark theme switches instead of KVO on the status button itself
-        // (KVO on NSStatusBarButton.effectiveAppearance re-triggers on setImage and causes a 100% CPU loop).
-        themeChangeObserver = DistributedNotificationCenter.default().addObserver(
-            forName: Notification.Name("AppleInterfaceThemeChangedNotification"),
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor in
-                self?.updateStatusItemIcon(force: true)
-            }
-        }
     }
 
-    /// Renders a crisp dot menu bar icon reflecting Big 3 states:
-    /// Muted Lavender = completed, Iris Violet = in focus, Ring = pending, Dim = empty.
-    /// Reads live NSAppearance.currentDrawing() inside drawingHandler for zero-CPU wallpaper adaptation.
+    /// Renders a compact monochrome template menu bar icon echoing DayFocus's folded checkmark,
+    /// with a subtle top-right dot when a reminder is actively due.
     private func updateStatusItemIcon(force: Bool = false) {
         guard let button = statusItem.button else { return }
 
         let items = store.document.big3Items
-        let totalDots = items.isEmpty ? 3 : items.count
-        let dotStates: [StatusDotState] = (0..<totalDots).map { idx in
-            guard idx < items.count else { return .empty }
-            let item = items[idx]
-            if item.isDone { return .done }
-            if item.isFocused { return .focused }
-            return .pending
-        }
-
-        if force || dotStates != lastIconSignature {
-            lastIconSignature = dotStates
-
-            let dotDiameter: CGFloat = 4.6
-            let spacing: CGFloat = 3.4
-            let totalContentWidth = CGFloat(totalDots) * dotDiameter + CGFloat(max(0, totalDots - 1)) * spacing
-            let width: CGFloat = 28
-            let height: CGFloat = 18
-            let startX = (width - totalContentWidth) / 2
-
-            let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
-                let isDarkBar = NSAppearance.currentDrawing().bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                let centerY = rect.midY
-
-                for i in 0..<totalDots {
-                    let x = startX + CGFloat(i) * (dotDiameter + spacing)
-                    let dotRect = NSRect(x: x, y: centerY - dotDiameter / 2, width: dotDiameter, height: dotDiameter)
-
-                    switch dotStates[i] {
-                    case .done:
-                        let glowRect = dotRect.insetBy(dx: -1.0, dy: -1.0)
-                        StatusDotPalette.doneGlow(isDarkBar: isDarkBar).setFill()
-                        NSBezierPath(ovalIn: glowRect).fill()
-
-                        StatusDotPalette.doneFill(isDarkBar: isDarkBar).setFill()
-                        NSBezierPath(ovalIn: dotRect).fill()
-
-                    case .focused:
-                        let glowRect = dotRect.insetBy(dx: -1.2, dy: -1.2)
-                        StatusDotPalette.focusedGlow(isDarkBar: isDarkBar).setFill()
-                        NSBezierPath(ovalIn: glowRect).fill()
-
-                        StatusDotPalette.focusedFill(isDarkBar: isDarkBar).setFill()
-                        NSBezierPath(ovalIn: dotRect).fill()
-
-                    case .pending:
-                        StatusDotPalette.pendingRing(isDarkBar: isDarkBar).setStroke()
-                        let path = NSBezierPath(ovalIn: dotRect.insetBy(dx: 0.55, dy: 0.55))
-                        path.lineWidth = 1.15
-                        path.stroke()
-
-                    case .empty:
-                        StatusDotPalette.emptyFill(isDarkBar: isDarkBar).setFill()
-                        NSBezierPath(ovalIn: dotRect).fill()
-                    }
-                }
-                return true
-            }
-            image.isTemplate = false
-            button.image = image
+        let hasDueReminder = store.primaryActiveReminder != nil
+        if force || lastIconHasDueReminder != hasDueReminder {
+            lastIconHasDueReminder = hasDueReminder
+            button.image = MenuBarIcon.templateImage(hasDueReminder: hasDueReminder)
         }
 
         let appName = AppMetadata.appName
         let doneCount = store.completedBig3Count
         let total = store.activeBig3Count
+        let t = store.l10n
         let tip: String
         if let activeReminder = store.primaryActiveReminder {
             tip = "\(appName) · @\(activeReminder.reminderTime.formatted) \(activeReminder.text)"
         } else if let focused = items.first(where: { $0.isFocused && !$0.isDone }) {
             tip = "\(appName) · \(focused.text)"
         } else {
-            tip = total > 0 ? "\(appName) · Big 3 (\(doneCount)/\(total))" : appName
+            tip = total > 0 ? "\(appName) · \(t.menuBarTooltipSummary(done: doneCount, total: total))" : appName
         }
         button.toolTip = tip
         button.setAccessibilityLabel(tip)
@@ -301,6 +250,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         menu.addItem(.separator())
 
+        let aboutItem = NSMenuItem(
+            title: t.menuAbout,
+            action: #selector(menuOpenAbout),
+            keyEquivalent: ""
+        )
+        aboutItem.target = self
+        menu.addItem(aboutItem)
+
         let quitItem = NSMenuItem(
             title: t.menuQuit,
             action: #selector(menuQuit),
@@ -342,24 +299,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateController.presentAvailable(release)
     }
 
+    @objc private func menuOpenAbout() {
+        openAboutPanel()
+    }
+
+    @discardableResult
+    private func openAboutPanel() -> NSWindow? {
+        AboutPanel.show(l10n: store.l10n, theme: store.settings.theme)
+    }
+
+    private func applyAppAppearance() {
+        switch store.settings.appearance {
+        case .system:
+            NSApp.appearance = nil
+        case .light:
+            NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark:
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+        themeWindowSync.apply(theme: store.settings.theme)
+    }
+
+    private func applyTheme() {
+        themeWindowSync.apply(theme: store.settings.theme)
+    }
+
     @objc private func menuQuit() {
         NSApp.terminate(nil)
     }
 
     @discardableResult
     private func openSettingsWindow(tab: SettingsTab? = nil) -> NSWindow? {
-        if let tab {
-            settingsWindowState.selectedTab = tab
+        if let controller = settingsWindowController {
+            return controller.show(tab: tab)
         }
 
-        if let existing = settingsWindow {
-            existing.title = store.l10n.settingsWindowTitle
-            existing.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return existing
-        }
-
-        let settingsView = SettingsView(
+        let controller = SettingsWindowController(
             store: store,
             windowState: settingsWindowState,
             updates: updateController,
@@ -372,28 +347,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             },
             onLanguageChanged: { [weak self] in
                 guard let self else { return }
-                self.settingsWindow?.title = self.store.l10n.settingsWindowTitle
+                self.settingsWindowController?.refreshLocalizedTitles()
+                self.updateStatusItemIcon()
+            },
+            onAppearanceChanged: { [weak self] in
+                self?.applyAppAppearance()
+            },
+            onThemeChanged: { [weak self] in
+                self?.applyTheme()
+            },
+            onOpenAbout: { [weak self] in
+                self?.openAboutPanel()
             },
             onQuit: {
                 NSApp.terminate(nil)
             }
         )
-
-        let hostingController = NSHostingController(rootView: settingsView)
-        hostingController.sizingOptions = [.preferredContentSize]
-
-        let window = NSWindow(contentViewController: hostingController)
-        window.styleMask = [.titled, .closable, .miniaturizable]
-        window.title = store.l10n.settingsWindowTitle
-        window.isReleasedWhenClosed = false
-        window.setContentSize(hostingController.sizeThatFits(in: NSSize(width: DrawerTheme.Metrics.settingsWidth, height: 900)))
-        window.layoutIfNeeded()
-        window.center()
-        window.makeKeyAndOrderFront(nil)
-
-        NSApp.activate(ignoringOtherApps: true)
-        settingsWindow = window
-        return window
+        settingsWindowController = controller
+        return controller.show(tab: tab)
     }
 
     private func installDayRolloverObservers() {

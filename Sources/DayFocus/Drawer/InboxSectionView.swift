@@ -12,12 +12,12 @@ extension InboxDrawerView {
                     } label: {
                         Text(t.filterLabel(filter))
                             .font(.system(size: DrawerTheme.Typography.stripSize, weight: activeFilter == filter ? .medium : .regular))
-                            .foregroundStyle(activeFilter == filter ? Color.white.opacity(0.92) : DrawerTheme.Colors.textMuted)
+                            .foregroundStyle(activeFilter == filter ? palette.textPrimary : palette.textMuted)
                             .padding(.horizontal, Space.sm)
-                            .padding(.vertical, Space.xs)
+                            .frame(minHeight: Space.xl)
                             .background(
                                 Capsule()
-                                    .fill(activeFilter == filter ? Color.white.opacity(DrawerTheme.Colors.surfaceFilterSelectedOpacity) : Color.clear)
+                                    .fill(activeFilter == filter ? palette.surfaceFilterSelected : Color.clear)
                             )
                     }
                     .buttonStyle(.plain)
@@ -29,7 +29,8 @@ extension InboxDrawerView {
                     Text(t.itemCount(visibleInboxItems.count))
                         .font(.system(size: 10.5))
                         .monospacedDigit()
-                        .foregroundStyle(DrawerTheme.Colors.textPlaceholder)
+                        .foregroundStyle(palette.textPlaceholder)
+                        .frame(minHeight: Space.xl)
                 }
 
                 let completedCount = store.completedInboxTodoCount
@@ -42,12 +43,12 @@ extension InboxDrawerView {
                     } label: {
                         Image(systemName: showCompletedInbox ? "eye" : "eye.slash")
                             .font(.system(size: 10.5, weight: .medium))
-                            .foregroundStyle(showCompletedInbox ? DrawerTheme.Colors.doneViolet.opacity(0.85) : DrawerTheme.Colors.textMuted)
+                            .foregroundStyle(showCompletedInbox ? palette.doneAccent.opacity(0.92) : palette.textMuted)
                             .padding(.horizontal, Space.sm)
-                            .padding(.vertical, Space.xs)
+                            .frame(minHeight: Space.xl)
                             .background(
                                 Capsule()
-                                    .fill(showCompletedInbox ? DrawerTheme.Colors.doneViolet.opacity(0.12) : Color.clear)
+                                    .fill(showCompletedInbox ? palette.doneAccent.opacity(0.14) : Color.clear)
                             )
                             .contentShape(Capsule())
                     }
@@ -59,6 +60,13 @@ extension InboxDrawerView {
             }
 
             let items = visibleInboxItems
+            let scrollMaxHeight: CGFloat = if case .inbox = editingReminder {
+                DrawerTheme.Metrics.inboxScrollEditingMaxHeight
+            } else if editingReminder != nil {
+                DrawerTheme.Metrics.inboxScrollCompactMaxHeight
+            } else {
+                DrawerTheme.Metrics.inboxScrollMaxHeight
+            }
             if items.isEmpty {
                 emptyStreamPlaceholder
             } else {
@@ -73,11 +81,17 @@ extension InboxDrawerView {
                         .padding(.vertical, 1)
                         .coordinateSpace(name: "inboxList")
                     }
-                    .frame(maxHeight: DrawerTheme.Metrics.inboxScrollMaxHeight)
+                    .frame(maxHeight: scrollMaxHeight)
                     .onChange(of: lastAppendedInboxID) { _, newID in
                         guard let newID else { return }
                         withAnimation(motion(.easeOut(duration: 0.2))) {
                             scrollProxy.scrollTo(newID, anchor: .bottom)
+                        }
+                    }
+                    .onChange(of: editingReminder) { _, newTarget in
+                        guard case let .inbox(id) = newTarget else { return }
+                        withAnimation(motion(.easeOut(duration: 0.2))) {
+                            scrollProxy.scrollTo(id, anchor: .top)
                         }
                     }
                     .onChange(of: uiState.scrollToReminderTrigger.token) { _, _ in
@@ -102,7 +116,24 @@ extension InboxDrawerView {
                         dismissActiveMention()
                     }
                 )
-                .padding(.bottom, -Space.xs)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
+            } else if editingReminder == .capture && effectiveTodoMode {
+                inlineReminderEditor(
+                    currentTime: pendingCaptureReminder,
+                    onSave: { newTime in
+                        pendingCaptureReminder = newTime
+                        uiState.hasActiveDraftText = true
+                        closeReminderEditor()
+                    },
+                    onClear: {
+                        pendingCaptureReminder = nil
+                        uiState.hasActiveDraftText = !captureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        closeReminderEditor()
+                    },
+                    onCancel: {
+                        closeReminderEditor()
+                    }
+                )
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
             }
 
@@ -118,12 +149,12 @@ extension InboxDrawerView {
         return HStack(spacing: Space.sm) {
             let modeBadge = Text(effectiveTodoMode ? t.modeTodo : t.modeNote)
                 .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                .foregroundStyle(effectiveTodoMode ? DrawerTheme.Colors.todoBadgeTint : DrawerTheme.Colors.textSecondary)
+                .foregroundStyle(effectiveTodoMode ? palette.todoBadgeTint : palette.textSecondary)
                 .padding(.horizontal, Space.sm)
-                .padding(.vertical, Space.xs)
+                .frame(minHeight: Space.xl)
                 .background(
                     RoundedRectangle(cornerRadius: Radius.xs, style: .continuous)
-                        .fill(effectiveTodoMode ? DrawerTheme.Colors.todoBadgeFill : Color.white.opacity(DrawerTheme.Colors.surfacePillOpacity))
+                        .fill(effectiveTodoMode ? palette.todoBadgeFill : palette.surfacePill)
                 )
 
             if let locked = lockedCaptureKind {
@@ -147,12 +178,12 @@ extension InboxDrawerView {
                 "",
                 text: $captureText,
                 prompt: Text(capturePlaceholderText)
-                    .foregroundStyle(DrawerTheme.Colors.textPlaceholder),
+                    .foregroundStyle(palette.textPlaceholder),
                 axis: .vertical
             )
             .textFieldStyle(.plain)
             .font(DrawerTheme.Typography.body)
-            .foregroundStyle(DrawerTheme.Colors.textPrimary)
+            .foregroundStyle(palette.textPrimary)
             .lineLimit(1...4)
             .focused($focusTarget, equals: .capture)
             .onSubmit {
@@ -161,25 +192,31 @@ extension InboxDrawerView {
 
             if let displayedCaptureReminder {
                 if inlineCapturePreview == nil {
-                    pendingReminderChip(displayedCaptureReminder) {
-                        withAnimation(motion(DrawerTheme.Motion.quickEase)) {
-                            pendingCaptureReminder = nil
-                            uiState.hasActiveDraftText = !captureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    pendingReminderChip(
+                        displayedCaptureReminder,
+                        onTap: {
+                            toggleReminderEditor(for: .capture, currentTime: displayedCaptureReminder)
+                        },
+                        onClear: {
+                            withAnimation(motion(DrawerTheme.Motion.quickEase)) {
+                                pendingCaptureReminder = nil
+                                if editingReminder == .capture {
+                                    editingReminder = nil
+                                }
+                                uiState.hasActiveDraftText = !captureText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            }
                         }
-                    }
+                    )
                 } else {
                     reminderSyntaxPreviewPill(displayedCaptureReminder)
                 }
             } else if effectiveTodoMode {
                 Button {
-                    focusTarget = .capture
-                    withAnimation(motion(DrawerTheme.Motion.chipSpring)) {
-                        manualCaptureMentionOpen.toggle()
-                    }
+                    toggleReminderEditor(for: .capture, currentTime: pendingCaptureReminder)
                 } label: {
                     Image(systemName: "alarm")
                         .font(.system(size: DrawerTheme.Typography.stripSize, weight: .medium))
-                        .foregroundStyle(manualCaptureMentionOpen ? DrawerTheme.Colors.alertRed : DrawerTheme.Colors.textDim)
+                        .foregroundStyle(editingReminder == .capture ? palette.accent : palette.textDim)
                         .frame(width: Space.xl, height: Space.xl)
                         .contentShape(Rectangle())
                 }
@@ -192,20 +229,14 @@ extension InboxDrawerView {
         .padding(.vertical, Space.sm)
         .background(
             RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                .fill(
-                    Color.white.opacity(
-                        focusTarget == .capture
-                            ? DrawerTheme.Colors.surfaceInputFocusedOpacity
-                            : DrawerTheme.Colors.surfaceInputOpacity
-                    )
-                )
+                .fill(focusTarget == .capture ? palette.surfaceInputFocused : palette.surfaceInput)
                 .overlay(
                     RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                         .strokeBorder(
-                            (activeMentionContext == .capture && !activeMentionSuggestions.isEmpty)
-                                ? DrawerTheme.Colors.alertRed.opacity(0.36)
-                                : Color.white.opacity(focusTarget == .capture ? DrawerTheme.Colors.borderFocusOpacity : 0.085),
-                            lineWidth: 0.6
+                            (editingReminder == .capture || (activeMentionContext == .capture && !activeMentionSuggestions.isEmpty))
+                                ? palette.accent.opacity(0.45)
+                                : (focusTarget == .capture ? palette.borderFocus : palette.borderCard),
+                            lineWidth: 0.7
                         )
                 )
         )
@@ -223,7 +254,7 @@ extension InboxDrawerView {
                 : (onlyCompletedHidden ? t.allDoneHiddenHint : t.emptyFilterHint)
         )
         .font(DrawerTheme.Typography.caption)
-        .foregroundStyle(DrawerTheme.Colors.textFaint)
+        .foregroundStyle(palette.textFaint)
         .frame(maxWidth: .infinity)
         .padding(.vertical, Space.xl)
     }

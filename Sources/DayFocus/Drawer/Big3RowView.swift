@@ -16,8 +16,8 @@ extension InboxDrawerView {
                 Text("0\(index + 1)")
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                     .monospacedDigit()
-                    .foregroundStyle(isDue ? DrawerTheme.Colors.alertRed.opacity(0.88) : DrawerTheme.Colors.accentViolet.opacity(0.56))
-                    .frame(width: Space.lg, height: Space.xl)
+                    .foregroundStyle(isDue ? palette.alertRed.opacity(0.90) : palette.accent.opacity(palette.isLight ? 0.72 : 0.56))
+                    .frame(width: Space.lg, height: Space.xxl)
 
                 CompletionCheckboxView(
                     isDone: item.isDone,
@@ -156,7 +156,7 @@ extension InboxDrawerView {
             TextField("", text: $editingBig3Text)
                 .textFieldStyle(.plain)
                 .font(DrawerTheme.Typography.body)
-                .foregroundStyle(DrawerTheme.Colors.textPrimary)
+                .foregroundStyle(palette.textPrimary)
                 .focused($focusTarget, equals: .editBig3(item.id))
                 .onSubmit {
                     store.updateBig3(id: item.id, text: editingBig3Text)
@@ -168,12 +168,14 @@ extension InboxDrawerView {
                 .font(.system(size: DrawerTheme.Typography.bodySize, weight: (isDue || (item.isFocused && !item.isDone)) ? .medium : .regular))
                 .foregroundStyle(
                     item.isDone
-                        ? DrawerTheme.Colors.textDim
-                        : (isDue ? Color.white.opacity(0.97) : (item.isFocused ? DrawerTheme.Colors.accentViolet : Color.white.opacity(0.93)))
+                        ? palette.textDim
+                        : (isDue ? palette.textStrong : (item.isFocused ? palette.accent : palette.textPrimary))
                 )
-                .strikethrough(item.isDone, color: Color.white.opacity(0.28))
+                .strikethrough(item.isDone, color: palette.strikethrough)
                 .lineLimit(2)
+                .truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .help(item.text.count > 60 ? item.text : "")
                 .contentShape(Rectangle())
                 .onTapGesture(count: 2) {
                     disarmDelete()
@@ -236,9 +238,9 @@ extension InboxDrawerView {
             HStack(spacing: Space.xs) {
                 if item.isFocused {
                     Circle()
-                        .fill(DrawerTheme.Colors.accentViolet)
+                        .fill(palette.accent)
                         .frame(width: DrawerTheme.Metrics.ambientDotSize, height: DrawerTheme.Metrics.ambientDotSize)
-                        .shadow(color: DrawerTheme.Colors.accentViolet.opacity(0.85), radius: 3.5)
+                        .shadow(color: palette.accent.opacity(palette.isLight ? 0.35 : 0.85), radius: 3.5)
                 }
                 scheduledReminderPill(
                     time: reminder,
@@ -250,16 +252,18 @@ extension InboxDrawerView {
         } else if item.isFocused && !item.isDone {
             HStack(spacing: Space.xs) {
                 Circle()
-                    .fill(DrawerTheme.Colors.accentViolet)
+                    .fill(palette.accent)
                     .frame(width: DrawerTheme.Metrics.ambientDotSize, height: DrawerTheme.Metrics.ambientDotSize)
-                    .shadow(color: DrawerTheme.Colors.accentViolet.opacity(0.85), radius: 3.5)
+                    .shadow(color: palette.accent.opacity(palette.isLight ? 0.35 : 0.85), radius: 3.5)
                 Text(t.inFocusBadge)
                     .font(.system(size: DrawerTheme.Typography.pillSize, weight: .medium))
-                    .foregroundStyle(DrawerTheme.Colors.accentViolet.opacity(0.92))
+                    .lineLimit(1)
+                    .foregroundStyle(palette.accent.opacity(0.94))
             }
+            .fixedSize(horizontal: true, vertical: false)
             .padding(.horizontal, Space.sm)
-            .padding(.vertical, 2)
-            .background(Capsule().fill(DrawerTheme.Colors.accentViolet.opacity(0.12)))
+            .frame(minHeight: Space.xl)
+            .background(Capsule().fill(palette.accent.opacity(0.12)))
             .transition(.opacity)
         }
     }
@@ -281,11 +285,13 @@ extension InboxDrawerView {
                                 .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                             Text(t.dismissReminderButton)
                                 .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
+                                .lineLimit(1)
                         }
-                        .foregroundStyle(DrawerTheme.Colors.alertRed)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .foregroundStyle(palette.alertRed)
                         .padding(.horizontal, Space.sm)
-                        .padding(.vertical, 2)
-                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(DrawerTheme.Colors.alertRed.opacity(0.18)))
+                        .frame(minHeight: Space.xl)
+                        .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.alertRed.opacity(0.16)))
                     }
                     .buttonStyle(.plain)
                     .help(t.dismissReminderHelp)
@@ -299,16 +305,18 @@ extension InboxDrawerView {
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
                         .foregroundStyle(
                             isDue
-                                ? DrawerTheme.Colors.alertRed
-                                : (item.reminderTime != nil ? DrawerTheme.Colors.alertRed.opacity(0.82) : Color.white.opacity(0.58))
+                                ? palette.alertRed
+                                : (item.reminderTime != nil ? palette.accent.opacity(0.92) : palette.textSecondary)
                         )
                         .frame(width: Space.xl, height: Space.xl)
                         .background(
                             RoundedRectangle(cornerRadius: Radius.xs)
                                 .fill(
-                                    (isEditingReminder || item.reminderTime != nil)
-                                        ? DrawerTheme.Colors.alertRed.opacity(0.16)
-                                        : Color.white.opacity(DrawerTheme.Colors.surfaceChipOpacity)
+                                    isDue
+                                        ? palette.alertRed.opacity(0.15)
+                                        : ((isEditingReminder || item.reminderTime != nil)
+                                            ? palette.accent.opacity(0.14)
+                                            : palette.surfaceChip)
                                 )
                         )
                 }
@@ -323,15 +331,11 @@ extension InboxDrawerView {
                 } label: {
                     Image(systemName: "scope")
                         .font(.system(size: DrawerTheme.Typography.pillSize, weight: .semibold))
-                        .foregroundStyle(item.isFocused ? DrawerTheme.Colors.accentViolet : Color.white.opacity(0.58))
+                        .foregroundStyle(item.isFocused ? palette.accent : palette.textSecondary)
                         .frame(width: Space.xl, height: Space.xl)
                         .background(
                             RoundedRectangle(cornerRadius: Radius.xs)
-                                .fill(
-                                    item.isFocused
-                                        ? DrawerTheme.Colors.accentViolet.opacity(0.18)
-                                        : Color.white.opacity(DrawerTheme.Colors.surfaceChipOpacity)
-                                )
+                                .fill(item.isFocused ? palette.accent.opacity(0.16) : palette.surfaceChip)
                         )
                 }
                 .buttonStyle(.plain)
@@ -347,9 +351,9 @@ extension InboxDrawerView {
             } label: {
                 Image(systemName: "pin.slash")
                     .font(.system(size: DrawerTheme.Typography.pillSize))
-                    .foregroundStyle(Color.white.opacity(0.55))
+                    .foregroundStyle(palette.textSecondary)
                     .frame(width: Space.xl, height: Space.xl)
-                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(Color.white.opacity(DrawerTheme.Colors.surfaceChipOpacity)))
+                    .background(RoundedRectangle(cornerRadius: Radius.xs).fill(palette.surfaceChip))
             }
             .buttonStyle(.plain)
             .help(t.unpinToInboxHelp)
@@ -360,7 +364,7 @@ extension InboxDrawerView {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: DrawerTheme.Typography.microSize, weight: .semibold))
-                    .foregroundStyle(DrawerTheme.Colors.textMuted)
+                    .foregroundStyle(palette.textMuted)
                     .frame(width: Space.xl, height: Space.xl)
             }
             .buttonStyle(.plain)
@@ -378,27 +382,27 @@ extension InboxDrawerView {
     ) -> some View {
         let isFocusedActive = item.isFocused && !item.isDone
         let fillColor: Color = if isBeingDragged {
-            DrawerTheme.Colors.dragCardFill
+            palette.dragCardFill
         } else if isConfirmingDelete {
-            DrawerTheme.Colors.deleteRed.opacity(0.09)
+            palette.deleteRed.opacity(0.09)
         } else if isDue {
-            DrawerTheme.Colors.alertRed.opacity(isHovered ? 0.14 : 0.10)
+            palette.alertRed.opacity(isHovered ? 0.13 : 0.09)
         } else if isFocusedActive {
-            DrawerTheme.Colors.accentViolet.opacity(isHovered ? 0.11 : 0.08)
+            palette.accent.opacity(isHovered ? 0.11 : 0.08)
         } else {
-            Color.white.opacity(isHovered ? DrawerTheme.Colors.surfaceCardHoverOpacity : DrawerTheme.Colors.surfaceCardOpacity)
+            isHovered ? palette.surfaceCardHover : palette.surfaceCard
         }
 
         let borderColor: Color = if isBeingDragged {
-            DrawerTheme.Colors.accentViolet.opacity(0.55)
+            palette.accent.opacity(0.55)
         } else if isConfirmingDelete {
-            DrawerTheme.Colors.deleteRed.opacity(0.42)
+            palette.deleteRed.opacity(0.42)
         } else if isDue {
-            DrawerTheme.Colors.alertRed.opacity(0.50)
+            palette.alertRed.opacity(0.50)
         } else if isFocusedActive {
-            DrawerTheme.Colors.accentViolet.opacity(0.38)
+            palette.accent.opacity(0.38)
         } else {
-            Color.white.opacity(isHovered ? DrawerTheme.Colors.borderHoverOpacity : DrawerTheme.Colors.borderSubtleOpacity)
+            isHovered ? palette.borderHover : palette.borderSubtle
         }
 
         let borderWidth: CGFloat = (isBeingDragged || isConfirmingDelete || isDue || isFocusedActive) ? 0.9 : 0.5

@@ -1,11 +1,16 @@
 import Foundation
 
 public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
+    public let dateKey: String?
     public let hour: Int
     public let minute: Int
 
-    public init?(hour: Int, minute: Int) {
+    public init?(hour: Int, minute: Int, dateKey: String? = nil) {
         guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        if let dateKey {
+            guard Self.isValidDateKey(dateKey) else { return nil }
+        }
+        self.dateKey = dateKey
         self.hour = hour
         self.minute = minute
     }
@@ -18,12 +23,92 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
         hour * 60 + minute
     }
 
-    public static func < (lhs: ReminderTime, rhs: ReminderTime) -> Bool {
-        lhs.minutesSinceMidnight < rhs.minutesSinceMidnight
+    public func resolvedDateKey(fallback: String) -> String {
+        dateKey ?? fallback
     }
 
-    public func date(on dateKey: String, timeZone: TimeZone) -> Date? {
+    public func normalized(relativeTo activeDateKey: String) -> ReminderTime {
+        guard let dateKey, dateKey == activeDateKey else { return self }
+        return ReminderTime(hour: hour, minute: minute, dateKey: nil) ?? self
+    }
+
+    public func markdownToken(relativeTo activeDateKey: String? = nil) -> String {
+        if let dateKey, dateKey != activeDateKey {
+            return "@\(dateKey) \(formatted)"
+        }
+        return "@\(formatted)"
+    }
+
+    public func displayLabel(relativeTo activeDateKey: String, timeZone: TimeZone, l10n: L10n) -> String {
+        guard let dateKey, dateKey != activeDateKey else {
+            return formatted
+        }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = timeZone
+        guard let baseDate = Self.startOfDay(for: activeDateKey, calendar: cal),
+              let targetDate = Self.startOfDay(for: dateKey, calendar: cal) else {
+            return "\(dateKey) \(formatted)"
+        }
+        let dayDiff = cal.dateComponents([.day], from: baseDate, to: targetDate).day
+        if dayDiff == 1 {
+            return "\(l10n.tomorrowShort) \(formatted)"
+        }
+        if dayDiff == 2 && (l10n.lang == .zhHans || l10n.lang == .zhHant) {
+            return "\(l10n.dayAfterTomorrowShort) \(formatted)"
+        }
+        let baseComps = cal.dateComponents([.year], from: baseDate)
+        let targetComps = cal.dateComponents([.year, .month, .day], from: targetDate)
+        guard let month = targetComps.month, let day = targetComps.day else {
+            return "\(dateKey) \(formatted)"
+        }
+        if targetComps.year == baseComps.year {
+            return "\(month)/\(day) \(formatted)"
+        }
+        let year = targetComps.year ?? 0
+        return "\(year)/\(month)/\(day) \(formatted)"
+    }
+
+    public static func isValidDateKey(_ raw: String) -> Bool {
+        let parts = raw.split(separator: "-")
+        guard parts.count == 3,
+              parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]),
+              let month = Int(parts[1]), (1...12).contains(month),
+              let day = Int(parts[2]), (1...31).contains(day) else {
+            return false
+        }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        guard let date = cal.date(from: DateComponents(year: year, month: month, day: day)) else {
+            return false
+        }
+        let roundTrip = cal.dateComponents([.year, .month, .day], from: date)
+        return roundTrip.year == year && roundTrip.month == month && roundTrip.day == day
+    }
+
+    public static func startOfDay(for dateKey: String, calendar: Calendar) -> Date? {
         let parts = dateKey.split(separator: "-")
+        guard parts.count == 3,
+              let year = Int(parts[0]),
+              let month = Int(parts[1]),
+              let day = Int(parts[2]) else {
+            return nil
+        }
+        return calendar.date(from: DateComponents(timeZone: calendar.timeZone, year: year, month: month, day: day))
+    }
+
+    public static func < (lhs: ReminderTime, rhs: ReminderTime) -> Bool {
+        let lhsDate = lhs.dateKey ?? ""
+        let rhsDate = rhs.dateKey ?? ""
+        if lhsDate != rhsDate {
+            return lhsDate < rhsDate
+        }
+        return lhs.minutesSinceMidnight < rhs.minutesSinceMidnight
+    }
+
+    public func date(on fallbackDateKey: String, timeZone: TimeZone) -> Date? {
+        let resolvedKey = dateKey ?? fallbackDateKey
+        let parts = resolvedKey.split(separator: "-")
         guard parts.count == 3,
               let year = Int(parts[0]),
               let month = Int(parts[1]),
@@ -43,9 +128,16 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
         ))
     }
 
+    public func isPast(relativeTo activeDateKey: String, now: Date, timeZone: TimeZone) -> Bool {
+        guard resolvedDateKey(fallback: activeDateKey) >= activeDateKey,
+              let triggerDate = date(on: activeDateKey, timeZone: timeZone) else { return true }
+        return triggerDate <= now
+    }
+
     /// Parses direct time input from a reminder editor:
-    /// `10:00`, `9:30`, `10：00`, `1000`, `930`, `10`, `10点`, `10点半`, `10点30`, `10点30分`, optional leading `@`.
-    public static func parseInput(_ raw: String) -> ReminderTime? {
+    /// `10:00`, `9:30`, `10：00`, `1000`, `930`, `10`, `10点`, `10点半`, `10点30`, `10点30分`,
+    /// optional leading `@`, or dated `YYYY-MM-DD HH:mm`.
+    public static func parseInput(_ raw: String, defaultDateKey: String? = nil) -> ReminderTime? {
         var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("@") {
             s = String(s.dropFirst()).trimmingCharacters(in: .whitespaces)
@@ -55,6 +147,17 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
         // Normalize full-width colon to ASCII colon
         s = s.replacingOccurrences(of: "：", with: ":")
 
+        var resolvedDateKey = defaultDateKey
+        if let regex = try? NSRegularExpression(pattern: "^(\\d{4}-\\d{2}-\\d{2})[ T]+(.+)$"),
+           let match = regex.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
+           let dateRange = Range(match.range(at: 1), in: s),
+           let timeRange = Range(match.range(at: 2), in: s) {
+            let candidateDate = String(s[dateRange])
+            guard Self.isValidDateKey(candidateDate) else { return nil }
+            resolvedDateKey = candidateDate
+            s = String(s[timeRange]).trimmingCharacters(in: .whitespaces)
+        }
+
         // Chinese phrasing: "10点", "10点半", "10点30", "10点30分", "9点05分"
         if let regex = try? NSRegularExpression(pattern: "^(\\d{1,2})\\s*[点點]\\s*(半|(\\d{1,2})\\s*分?)?$"),
            let match = regex.firstMatch(in: s, range: NSRange(s.startIndex..., in: s)),
@@ -63,13 +166,13 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
             if let suffixRange = Range(match.range(at: 2), in: s) {
                 let suffix = String(s[suffixRange])
                 if suffix == "半" {
-                    return ReminderTime(hour: h, minute: 30)
+                    return ReminderTime(hour: h, minute: 30, dateKey: resolvedDateKey)
                 }
                 if let minRange = Range(match.range(at: 3), in: s), let m = Int(s[minRange]) {
-                    return ReminderTime(hour: h, minute: m)
+                    return ReminderTime(hour: h, minute: m, dateKey: resolvedDateKey)
                 }
             }
-            return ReminderTime(hour: h, minute: 0)
+            return ReminderTime(hour: h, minute: 0, dateKey: resolvedDateKey)
         }
 
         // Colon format: "9:30", "10:00"
@@ -79,7 +182,7 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
            let mRange = Range(match.range(at: 2), in: s),
            let h = Int(s[hRange]),
            let m = Int(s[mRange]) {
-            return ReminderTime(hour: h, minute: m)
+            return ReminderTime(hour: h, minute: m, dateKey: resolvedDateKey)
         }
 
         // Pure digits: "10" -> 10:00, "930" -> 09:30, "1030" -> 10:30
@@ -87,15 +190,15 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
             switch s.count {
             case 1, 2:
                 if let h = Int(s) {
-                    return ReminderTime(hour: h, minute: 0)
+                    return ReminderTime(hour: h, minute: 0, dateKey: resolvedDateKey)
                 }
             case 3:
                 if let h = Int(s.prefix(1)), let m = Int(s.suffix(2)) {
-                    return ReminderTime(hour: h, minute: m)
+                    return ReminderTime(hour: h, minute: m, dateKey: resolvedDateKey)
                 }
             case 4:
                 if let h = Int(s.prefix(2)), let m = Int(s.suffix(2)) {
-                    return ReminderTime(hour: h, minute: m)
+                    return ReminderTime(hour: h, minute: m, dateKey: resolvedDateKey)
                 }
             default:
                 break
@@ -105,9 +208,29 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
         return nil
     }
 
-    /// Extracts an inline `@HH:mm` / `@H:mm` / `@HH：mm` / `@HH` reminder token from text.
+    /// Extracts an inline `@YYYY-MM-DD HH:mm` or `@HH:mm` / `@H:mm` / `@HH：mm` / `@HH` reminder token from text.
     /// Avoids false positives on emails (`alice@12.com`), URLs (`https://example.com/@12`), invalid times (`@25:00`, `@10:99`), or numbers (`@100`).
     public static func extractAtToken(from raw: String) -> (text: String, reminder: ReminderTime?) {
+        let datedPattern = "(?<![A-Za-z0-9._%+/:-])@(\\d{4}-\\d{2}-\\d{2})[ T]([01]?\\d|2[0-3])(?:[:：]([0-5]\\d))?(?![A-Za-z0-9._:/：-])"
+        if let regex = try? NSRegularExpression(pattern: datedPattern) {
+            let matches = regex.matches(in: raw, range: NSRange(raw.startIndex..., in: raw))
+            if let match = matches.last,
+               let fullRange = Range(match.range, in: raw),
+               let dateRange = Range(match.range(at: 1), in: raw),
+               let hourRange = Range(match.range(at: 2), in: raw),
+               let hour = Int(raw[hourRange]) {
+                let dateKey = String(raw[dateRange])
+                let minute: Int = if let minRange = Range(match.range(at: 3), in: raw), let parsedMin = Int(raw[minRange]) {
+                    parsedMin
+                } else {
+                    0
+                }
+                if let reminder = ReminderTime(hour: hour, minute: minute, dateKey: dateKey) {
+                    return (cleanExtractedBody(raw, removing: fullRange), reminder)
+                }
+            }
+        }
+
         let pattern = "(?<![A-Za-z0-9._%+/:-])@([01]?\\d|2[0-3])(?:[:：]([0-5]\\d))?(?![A-Za-z0-9._:/：-])"
         guard let regex = try? NSRegularExpression(pattern: pattern) else {
             return (raw.trimmingCharacters(in: .whitespacesAndNewlines), nil)
@@ -131,24 +254,29 @@ public struct ReminderTime: Codable, Equatable, Hashable, Comparable, Sendable {
             return (raw.trimmingCharacters(in: .whitespacesAndNewlines), nil)
         }
 
+        return (cleanExtractedBody(raw, removing: fullRange), reminder)
+    }
+
+    private static func cleanExtractedBody(_ raw: String, removing range: Range<String.Index>) -> String {
         var updated = raw
-        updated.removeSubrange(fullRange)
-        // Collapse consecutive spaces and space before punctuation caused by removing the token
-        let collapsed = updated
+        updated.removeSubrange(range)
+        return updated
             .replacingOccurrences(of: "[ \\t]{2,}", with: " ", options: .regularExpression)
             .replacingOccurrences(of: "[ \\t]+([,.;!?，。；！？])", with: "$1", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        return (collapsed, reminder)
     }
 
-    /// Computes a ReminderTime offset from `date` in `timeZone` (clamped to 23:59 of the same day).
+    /// Computes a ReminderTime offset from `date` in `timeZone`, rolling onto the next `dateKey` across midnight.
     public static func adding(minutes: Int, to date: Date, timeZone: TimeZone) -> ReminderTime {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = timeZone
-        let comps = cal.dateComponents([.hour, .minute], from: date)
-        let baseMinutes = (comps.hour ?? 0) * 60 + (comps.minute ?? 0)
-        let targetMinutes = min(23 * 60 + 59, max(0, baseMinutes + minutes))
-        return ReminderTime(hour: targetMinutes / 60, minute: targetMinutes % 60) ?? ReminderTime(hour: 23, minute: 59)!
+        let baseDayKey = DateKeyFormatter.dateKey(for: date, calendar: cal)
+        let shifted = cal.date(byAdding: .minute, value: minutes, to: date) ?? date
+        let shiftedDayKey = DateKeyFormatter.dateKey(for: shifted, calendar: cal)
+        let comps = cal.dateComponents([.hour, .minute], from: shifted)
+        let dateKey = shiftedDayKey == baseDayKey ? nil : shiftedDayKey
+        return ReminderTime(hour: comps.hour ?? 0, minute: comps.minute ?? 0, dateKey: dateKey)
+            ?? ReminderTime(hour: 23, minute: 59)!
     }
 
     /// Detects an active trailing `@...` reminder mention while the user is typing
@@ -349,7 +477,7 @@ public struct ActiveReminder: Equatable, Identifiable, Sendable {
     public let triggerDate: Date
 
     public var id: String {
-        "\(isBig3 ? "big3" : "inbox"):\(itemID.uuidString):\(reminderTime.formatted)"
+        "\(isBig3 ? "big3" : "inbox"):\(itemID.uuidString):\(reminderTime.markdownToken())"
     }
 
     public init(

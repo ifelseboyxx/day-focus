@@ -12,4 +12,8 @@ public enum AppMetadata {
     public static let latestReleaseURL: URL? = URL(
         string: "https://api.github.com/repos/ifelseboyxx/day-focus/releases/latest"
     )
+    public static let repositoryURL = URL(string: "https://github.com/ifelseboyxx/day-focus")!
+    public static let releasesURL = URL(string: "https://github.com/ifelseboyxx/day-focus/releases")!
+    public static let issuesURL = URL(string: "https://github.com/ifelseboyxx/day-focus/issues")!
+    public static let copyrightText = "Copyright © 2026 DayFocus Contributors"
 }

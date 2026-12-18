@@ -139,7 +139,7 @@ public struct L10n: Sendable {
     }
 
     // MARK: - Drawer Header & Tooltips
-    public var backToToday: String { pick("返回 Today", "返回 Today", "Back to Today") }
+    public var backToToday: String { pick("返回今日", "返回今日", "Back to Today") }
     public var openArchiveHelp: String { pick("查看历史归档", "查看歷史歸檔", "View past days") }
     public var pinHelp: String { pick("固定展开", "固定展開", "Keep open") }
     public var unpinHelp: String { pick("取消固定", "取消固定", "Unpin drawer") }
@@ -152,19 +152,27 @@ public struct L10n: Sendable {
     public var carryOver: String { pick("结转今日", "結轉今日", "Carry over") }
     public var clearWhisper: String { pick("清空", "清空", "Clear") }
 
-    // MARK: - Big 3
+    // MARK: - Focus Priorities (persisted under ## Big 3 in Markdown)
+    public var focusSectionTitle: String { pick("今日重点", "今日重點", "FOCUS") }
+    public var focusPinButton: String { pick("置顶", "置頂", "Focus") }
+    public func archiveFocusSummary(done: Int, total: Int) -> String {
+        pick("重点 · \(done)/\(total)", "重點 · \(done)/\(total)", "Focus · \(done)/\(total)")
+    }
+    public func menuBarTooltipSummary(done: Int, total: Int) -> String {
+        pick("今日重点 (\(done)/\(total))", "今日重點 (\(done)/\(total))", "Focus (\(done)/\(total))")
+    }
     public func useYesterdayBig3(_ count: Int) -> String {
         pick("沿用昨天 (\(count))", "沿用昨天 (\(count))", "Reuse yesterday (\(count))")
     }
-    public var useYesterdayHelp: String { pick("用上一天的 Big 3 填充今天", "用上一天的 Big 3 填充今天", "Fill from yesterday's Big 3") }
-    public var addBig3Help: String { pick("新增一项 Big 3（最多 3 项）", "新增一項 Big 3（最多 3 項）", "Add a Big 3 item (max 3)") }
+    public var useYesterdayHelp: String { pick("用上一天的重点填充今天", "用上一天的重點填充今天", "Fill from yesterday's focus items") }
+    public var addBig3Help: String { pick("新增一项今日重点（最多 3 项）", "新增一項今日重點（最多 3 項）", "Add a focus item (max 3)") }
     public var big3StarterPlaceholder: String {
-        pick("定下今天最重要的事…（也可从下方 Pin 上来）", "定下今天最重要的事…（也可從下方 Pin 上來）", "Set your #1 focus… (or pin any item below)")
+        pick("写下今天最重要的事…（也可从下方置顶）", "寫下今天最重要的事…（也可從下方置頂）", "Set your #1 focus… (or pin any item below)")
     }
     public var big3AddPlaceholder: String {
         pick("再加一项重点…（回车添加，Esc 取消）", "再加一項重點…（Enter 新增，Esc 取消）", "Add another focus… (Return to save, Esc to cancel)")
     }
-    public var unpinToInboxHelp: String { pick("取消置顶，退回 Inbox", "取消置頂，退回 Inbox", "Unpin back to Inbox") }
+    public var unpinToInboxHelp: String { pick("取消置顶，移回列表", "取消置頂，移回列表", "Unpin back to Inbox") }
     public var removeHelp: String { pick("移除", "移除", "Remove") }
     public var focusOnItemHelp: String { pick("设为当前专注", "設為目前專注", "Focus on this item") }
     public var cancelFocusHelp: String { pick("取消专注", "取消專注", "Clear focus") }
@@ -181,6 +189,8 @@ public struct L10n: Sendable {
     public var saveReminderButton: String { pick("设定", "設定", "Set") }
     public var reminderInputPlaceholder: String { pick("如 10:00 / 1430", "如 10:00 / 1430", "e.g. 10:00") }
     public var reminderInvalidInput: String { pick("请输入有效时间（如 10:00）", "請輸入有效時間（如 10:00）", "Enter a valid time (e.g. 10:00)") }
+    public var reminderPastTimeError: String { pick("请选择未来的提醒时间", "請選擇未來的提醒時間", "Choose a future reminder time") }
+    public var reminderTimeInputLabel: String { pick("提醒时间", "提醒時間", "Reminder time") }
     public func msgReminderSet(_ time: String) -> String {
         pick("已设提醒 \(time)", "已設提醒 \(time)", "Reminder set for \(time)")
     }
@@ -212,16 +222,20 @@ public struct L10n: Sendable {
         if count == 0 {
             return pick("今日已包含全部日常模板", "今日已包含全部日常範本", "All routines are already in today's tasks")
         }
-        return pick("已将 \(count) 项日常模板插入今日待办", "已將 \(count) 項日常範本插入今日待辦", "Inserted \(count) routines into today")
+        return pick(
+            "已将 \(count) 项日常模板插入今日待办",
+            "已將 \(count) 項日常範本插入今日待辦",
+            count == 1 ? "Inserted 1 routine into today" : "Inserted \(count) routines into today"
+        )
     }
     public var menuRoutineSettings: String { pick("日常模板…", "日常範本…", "Routines…") }
 
     // MARK: - Capture & Inbox
-    public var modeTodo: String { "Todo" }
-    public var modeNote: String { "Note" }
-    public var toggleModeHelp: String { pick("按 Tab 切换 Todo / Note", "按 Tab 切換 Todo / Note", "Press Tab to switch Todo / Note") }
-    public var lockedTodoHelp: String { pick("当前在「待办」分类下，仅添加 Todo", "目前在「待辦」分類下，僅新增 Todo", "Locked to Tasks in this tab") }
-    public var lockedNoteHelp: String { pick("当前在「闪念」分类下，仅添加 Note", "目前在「閃念」分類下，僅新增 Note", "Locked to Notes in this tab") }
+    public var modeTodo: String { pick("待办", "待辦", "Task") }
+    public var modeNote: String { pick("闪念", "閃念", "Note") }
+    public var toggleModeHelp: String { pick("按 Tab 切换待办 / 闪念", "按 Tab 切換待辦 / 閃念", "Press Tab to switch Task / Note") }
+    public var lockedTodoHelp: String { pick("当前在「待办」分类下，仅添加待办", "目前在「待辦」分類下，僅新增待辦", "Locked to Tasks in this tab") }
+    public var lockedNoteHelp: String { pick("当前在「闪念」分类下，仅添加闪念", "目前在「閃念」分類下，僅新增閃念", "Locked to Notes in this tab") }
     public var captureTodoPlaceholder: String {
         pick("记一条待办… @ 设提醒 · Tab 切闪念", "記一條待辦… @ 設提醒 · Tab 切閃念", "Add a task… @ for time · Tab for note")
     }
@@ -250,8 +264,8 @@ public struct L10n: Sendable {
     public var allDoneHiddenHint: String {
         pick("都完成了。点眼睛查看已完成。", "都完成了。點眼睛查看已完成。", "All done. Tap the eye to see completed.")
     }
-    public var pinToBig3Help: String { pick("Pin 到 Big 3", "Pin 到 Big 3", "Pin to Big 3") }
-    public var toTodoAction: String { pick("转 Todo", "轉 Todo", "To Task") }
+    public var pinToBig3Help: String { pick("置顶为今日重点", "置頂為今日重點", "Pin to Focus") }
+    public var toTodoAction: String { pick("转待办", "轉待辦", "To Task") }
     public var copyHelp: String { pick("复制", "複製", "Copy") }
     public var editHelp: String { pick("编辑（也可双击文字）", "編輯（也可雙擊文字）", "Edit (or double-click text)") }
     public var deleteHelp: String { pick("删除", "刪除", "Delete") }
@@ -266,10 +280,10 @@ public struct L10n: Sendable {
     public var sectionTasks: String { pick("待办", "待辦", "Tasks") }
     public var sectionNotes: String { pick("闪念", "閃念", "Notes") }
     public var syncToToday: String { pick("→ 今日", "→ 今日", "→ Today") }
-    public var syncToBig3: String { pick("↑ Big 3", "↑ Big 3", "↑ Big 3") }
+    public var syncToBig3: String { pick("↑ 重点", "↑ 重點", "↑ Focus") }
     public var syncedBadge: String { pick("已同步", "已同步", "Synced") }
-    public var msgSyncedToTodayInbox: String { pick("已同步到今日 Inbox", "已同步到今日 Inbox", "Synced to today's Inbox") }
-    public var msgSyncedToTodayBig3: String { pick("已同步到今日 Big 3", "已同步到今日 Big 3", "Synced to today's Big 3") }
+    public var msgSyncedToTodayInbox: String { pick("已同步到今日列表", "已同步到今日列表", "Synced to today's Inbox") }
+    public var msgSyncedToTodayBig3: String { pick("已同步到今日重点", "已同步到今日重點", "Synced to today's Focus") }
 
     // MARK: - Footer & Sync Status
     public var externalSynced: String { pick("已同步外部改动", "已同步外部更動", "Synced external edit") }
@@ -285,17 +299,17 @@ public struct L10n: Sendable {
     public var msgConvertedToTodo: String { pick("已转为待办", "已轉為待辦", "Converted to task") }
     public var msgConvertedToNote: String { pick("已转为闪念", "已轉為閃念", "Converted to note") }
     public var msgBig3Full: String {
-        pick("Big 3 最多 3 项，请先完成或退回一项", "Big 3 最多 3 項，請先完成或退回一項", "Big 3 is full (max 3)")
+        pick("今日重点最多 3 项，请先完成或取消一项", "今日重點最多 3 項，請先完成或取消一項", "Focus list is full (max 3)")
     }
-    public var msgUnpinned: String { pick("已退回 Inbox", "已退回 Inbox", "Moved back to Inbox") }
+    public var msgUnpinned: String { pick("已移回列表", "已移回列表", "Moved back to Inbox") }
     public func msgPinnedToBig3(_ position: Int) -> String {
-        pick("已 Pin 到 Big 3 · 0\(position)", "已 Pin 到 Big 3 · 0\(position)", "Pinned to Big 3 · 0\(position)")
+        pick("已置顶为今日重点 · 0\(position)", "已置頂為今日重點 · 0\(position)", "Pinned to Focus · 0\(position)")
     }
     public func msgReusedYesterday(_ count: Int) -> String {
-        pick("已沿用昨天的 \(count) 项 Big 3", "已沿用昨天的 \(count) 項 Big 3", "Reused \(count) from yesterday")
+        pick("已沿用昨天的 \(count) 项重点", "已沿用昨天的 \(count) 項重點", "Reused \(count) from yesterday")
     }
     public func msgCarriedOver(_ count: Int) -> String {
-        pick("已结转 \(count) 项到今日", "已結轉 \(count) 項到今日", "Carried over \(count) items")
+        pick("已结转 \(count) 项到今日", "已結轉 \(count) 項到今日", count == 1 ? "Carried over 1 item" : "Carried over \(count) items")
     }
     public var msgFreshStart: String { pick("已轻装开启今天", "已輕裝開啟今天", "Fresh start for today") }
     public var msgSaved: String { pick("已保存", "已儲存", "Saved") }
@@ -324,7 +338,7 @@ public struct L10n: Sendable {
     public var languageLabel: String { pick("语言", "語言", "Language") }
     public var launchAtLoginLabel: String { pick("登录时自动启动", "登入時自動啟動", "Launch at Login") }
     public var sectionFocusBar: String { pick("专注显示", "專注顯示", "Focus Bar") }
-    public var focusMaxCharsLabel: String { pick("顶栏显示字数", "頂欄顯示字數", "Max Characters") }
+    public var focusMaxCharsLabel: String { pick("顶部栏显示字数", "頂部列顯示字數", "Max Characters") }
     public func focusCharCountValue(_ count: Int) -> String {
         pick("\(count) 字", "\(count) 字", "\(count) chars")
     }

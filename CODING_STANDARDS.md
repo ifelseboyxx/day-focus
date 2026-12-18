@@ -11,7 +11,7 @@ Review and implementation standards for `day-focus`, complementing `./Scripts/ve
 ## Layer Purity & Theme Separation
 
 - **Pure core**: `Sources/DayFocusCore/` owns parsing, rendering, storage coordination, vault detection, localization, and release checking without UI framework imports (`AppKit`, `SwiftUI`, `Carbon`, `ServiceManagement`).
-- **SwiftUI-only theme tokens**: `Sources/DayFocus/Theme/DrawerTheme.swift` holds centralized color, metric, typography, and spring-motion constants and must import only `SwiftUI`. Put `NSColor` mirrors used by AppKit `NSStatusBarButton` rendering in a separate AppKit palette file such as `Sources/DayFocus/Theme/StatusDotPalette.swift`.
+- **SwiftUI-only theme tokens**: `Sources/DayFocus/Theme/DrawerTheme.swift` holds centralized color, metric, typography, and spring-motion constants and must import only `SwiftUI`. Put AppKit-only rendering helpers (such as the monochrome menu bar template icon in `Sources/DayFocus/Theme/MenuBarIcon.swift`) in separate files under `Sources/DayFocus/Theme/`.
 - **Modular shell views**: Keep UI feature modules under `Sources/DayFocus/Drawer/` and keep source files `<= 500` lines.
 
 ## Atomic Markdown & Persistence Contracts
