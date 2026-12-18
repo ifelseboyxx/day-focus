@@ -29,7 +29,7 @@
   <img src="docs/hero-zh.png" width="100%" alt="DayFocus 产品界面预览" />
 
   <p>
-    <a href="docs/media/day-focus-film-zh.mp4"><strong>演示视频</strong></a>（18 秒，1080p60，MP4）
+    <a href="docs/media/day-focus-film-zh.mp4"><strong>演示视频</strong></a>（18 秒，1080p60，MP4，约 3 MB）
   </p>
 </div>
 
