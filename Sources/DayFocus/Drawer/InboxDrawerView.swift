@@ -115,99 +115,127 @@ struct InboxDrawerView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        let base = VStack(spacing: 0) {
             morphingShell
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onChange(of: captureText) { _, newValue in
-            handleCaptureTextChange(newValue)
-        }
-        .onChange(of: newBig3Text) { _, newValue in
-            handleNewBig3TextChange(newValue)
-        }
-        .onChange(of: editingBig3Text) { _, newValue in
-            handleEditMentionTextChange(newValue)
-        }
-        .onChange(of: editingInboxText) { _, newValue in
-            handleEditMentionTextChange(newValue)
-        }
-        .onChange(of: manualCaptureMentionOpen) { _, _ in
-            resetMentionSelectionAndSync()
-        }
-        .onChange(of: manualBig3MentionOpen) { _, _ in
-            resetMentionSelectionAndSync()
-        }
-        .onChange(of: isTodoMode) { _, _ in
-            if !effectiveTodoMode {
-                manualCaptureMentionOpen = false
-                pendingCaptureReminder = nil
+
+        attachLifecycleObservers(
+            attachShortcutObservers(
+                attachEditingObservers(
+                    attachMentionObservers(base)
+                )
+            )
+        )
+    }
+
+    private func attachMentionObservers<Content: View>(_ content: Content) -> some View {
+        content
+            .onChange(of: captureText) { _, newValue in
+                handleCaptureTextChange(newValue)
             }
-            syncMentionUIState()
-        }
-        .onChange(of: uiState.reminderMentionMoveTrigger.token) { _, _ in
-            moveMentionSelection(direction: uiState.reminderMentionMoveTrigger.direction)
-        }
-        .onChange(of: uiState.reminderMentionConfirmTrigger) { _, _ in
-            confirmActiveMention()
-        }
-        .onChange(of: uiState.reminderMentionDismissTrigger) { _, _ in
-            dismissActiveMention()
-        }
-        .onChange(of: isAddingBig3Inline) { _, _ in syncEditingInlineFlag() }
-        .onChange(of: editingBig3ID) { _, _ in syncEditingInlineFlag() }
-        .onChange(of: editingInboxID) { _, _ in syncEditingInlineFlag() }
-        .onChange(of: editingReminder) { _, _ in syncEditingInlineFlag() }
-        .onChange(of: uiState.dragEndTrigger) { _, _ in
-            resetAllDragStates()
-        }
-        .onChange(of: uiState.cancelInlineEditTrigger) { _, _ in
-            cancelInlineEditing()
-        }
-        .onChange(of: pendingDelete) { _, newValue in
-            uiState.hasPendingDeleteConfirmation = newValue != nil
-        }
-        .onChange(of: uiState.cancelDeleteConfirmationTrigger) { _, _ in
-            disarmDelete()
-        }
-        .onChange(of: activeFilter) { _, _ in
-            handleActiveFilterChange()
-        }
-        .onChange(of: uiState.showArchiveView) { _, _ in
-            disarmDelete()
-            store.clearTransientMessage()
-        }
-        .onChange(of: uiState.focusCaptureTrigger) { _, _ in
-            focusTarget = .capture
-        }
-        .onChange(of: uiState.toggleCaptureModeTrigger) { _, _ in
-            toggleCaptureModeFromShortcut()
-        }
-        .onChange(of: uiState.toggleShowCompletedTrigger) { _, _ in
-            withAnimation(motion(DrawerTheme.Motion.slowEase)) {
-                showCompletedInbox.toggle()
+            .onChange(of: newBig3Text) { _, newValue in
+                handleNewBig3TextChange(newValue)
             }
-        }
-        .onChange(of: uiState.cycleInboxFilterTrigger.token) { _, _ in
-            let cases = InboxFilter.allCases
-            guard let idx = cases.firstIndex(of: activeFilter) else { return }
-            let delta = uiState.cycleInboxFilterTrigger.delta
-            let nextIdx = (idx + delta + cases.count) % cases.count
-            withAnimation(motion(DrawerTheme.Motion.quickEase)) {
-                activeFilter = cases[nextIdx]
+            .onChange(of: editingBig3Text) { _, newValue in
+                handleEditMentionTextChange(newValue)
             }
-        }
-        .onChange(of: uiState.focusBig3IndexTrigger.token) { _, _ in
-            handleBig3ShortcutTrigger()
-        }
-        .onChange(of: focusTarget) { oldValue, newValue in
-            handleFocusChange(from: oldValue, to: newValue)
-        }
-        .onChange(of: uiState.scrollToReminderTrigger.token) { _, _ in
-            handleScrollToReminderTrigger()
-        }
-        .onChange(of: uiState.isExpanded) { _, expanded in
-            handleExpandedChange(expanded)
+            .onChange(of: editingInboxText) { _, newValue in
+                handleEditMentionTextChange(newValue)
+            }
+            .onChange(of: manualCaptureMentionOpen) { _, _ in
+                resetMentionSelectionAndSync()
+            }
+            .onChange(of: manualBig3MentionOpen) { _, _ in
+                resetMentionSelectionAndSync()
+            }
+            .onChange(of: isTodoMode) { _, _ in
+                if !effectiveTodoMode {
+                    manualCaptureMentionOpen = false
+                    pendingCaptureReminder = nil
+                }
+                syncMentionUIState()
+            }
+            .onChange(of: uiState.reminderMentionMoveTrigger.token) { _, _ in
+                moveMentionSelection(direction: uiState.reminderMentionMoveTrigger.direction)
+            }
+    }
+
+    private func attachEditingObservers<Content: View>(_ content: Content) -> some View {
+        content
+            .onChange(of: uiState.reminderMentionConfirmTrigger) { _, _ in
+                confirmActiveMention()
+            }
+            .onChange(of: uiState.reminderMentionDismissTrigger) { _, _ in
+                dismissActiveMention()
+            }
+            .onChange(of: isAddingBig3Inline) { _, _ in syncEditingInlineFlag() }
+            .onChange(of: editingBig3ID) { _, _ in syncEditingInlineFlag() }
+            .onChange(of: editingInboxID) { _, _ in syncEditingInlineFlag() }
+            .onChange(of: editingReminder) { _, _ in syncEditingInlineFlag() }
+            .onChange(of: uiState.dragEndTrigger) { _, _ in
+                resetAllDragStates()
+            }
+            .onChange(of: uiState.cancelInlineEditTrigger) { _, _ in
+                cancelInlineEditing()
+            }
+            .onChange(of: pendingDelete) { _, newValue in
+                uiState.hasPendingDeleteConfirmation = newValue != nil
+            }
+    }
+
+    private func attachShortcutObservers<Content: View>(_ content: Content) -> some View {
+        content
+            .onChange(of: uiState.cancelDeleteConfirmationTrigger) { _, _ in
+                disarmDelete()
+            }
+            .onChange(of: activeFilter) { _, _ in
+                handleActiveFilterChange()
+            }
+            .onChange(of: uiState.showArchiveView) { _, _ in
+                disarmDelete()
+                store.clearTransientMessage()
+            }
+            .onChange(of: uiState.focusCaptureTrigger) { _, _ in
+                focusTarget = .capture
+            }
+            .onChange(of: uiState.toggleCaptureModeTrigger) { _, _ in
+                toggleCaptureModeFromShortcut()
+            }
+            .onChange(of: uiState.toggleShowCompletedTrigger) { _, _ in
+                withAnimation(motion(DrawerTheme.Motion.slowEase)) {
+                    showCompletedInbox.toggle()
+                }
+            }
+            .onChange(of: uiState.cycleInboxFilterTrigger.token) { _, _ in
+                cycleInboxFilterFromShortcut()
+            }
+    }
+
+    private func attachLifecycleObservers<Content: View>(_ content: Content) -> some View {
+        content
+            .onChange(of: uiState.focusBig3IndexTrigger.token) { _, _ in
+                handleBig3ShortcutTrigger()
+            }
+            .onChange(of: focusTarget) { oldValue, newValue in
+                handleFocusChange(from: oldValue, to: newValue)
+            }
+            .onChange(of: uiState.scrollToReminderTrigger.token) { _, _ in
+                handleScrollToReminderTrigger()
+            }
+            .onChange(of: uiState.isExpanded) { _, expanded in
+                handleExpandedChange(expanded)
+            }
+    }
+
+    private func cycleInboxFilterFromShortcut() {
+        let cases = InboxFilter.allCases
+        guard let idx = cases.firstIndex(of: activeFilter) else { return }
+        let delta = uiState.cycleInboxFilterTrigger.delta
+        let nextIdx = (idx + delta + cases.count) % cases.count
+        withAnimation(motion(DrawerTheme.Motion.quickEase)) {
+            activeFilter = cases[nextIdx]
         }
     }
 }
