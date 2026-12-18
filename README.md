@@ -29,7 +29,7 @@
   <img src="docs/hero-en.png" width="100%" alt="DayFocus Product Preview" />
 
   <p>
-    <a href="docs/media/day-focus-film-en.mp4"><strong>Demo video</strong></a> (18 s, 1080p60, MP4, 2 MB)
+    <a href="https://ifelseboyxx.github.io/day-focus/media/day-focus-film-en.mp4"><strong>Demo video</strong></a> (18 s, 1080p60, MP4, 2 MB)
   </p>
 </div>
 
