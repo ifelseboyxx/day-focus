@@ -14,8 +14,131 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  verify:
+  preflight:
+    name: Preflight (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needs_macos: ${{ steps.changes.outputs.needs_macos }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Run static repository validation
+        run: python3 -B Scripts/validate-repo.py
+
+      - name: Detect whether macOS verification is required
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          DOC_ONLY_EXACT = {
+              "README.md",
+              "README.zh-CN.md",
+              "CHANGELOG.md",
+              "CONTRIBUTING.md",
+              "GLOSSARY.md",
+              "RELEASING.md",
+              "SECURITY.md",
+              "LICENSE",
+              "AGENTS.md",
+              "CODING_STANDARDS.md",
+          }
+          DOC_ONLY_PREFIXES = ("docs/", "design/")
+          HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
+          ZERO_SHA = "0" * 40
+
+
+          def emit(needs_macos: bool, reason: str) -> None:
+              val = "true" if needs_macos else "false"
+              print(f"needs_macos={val} ({reason})")
+              gh_out = os.environ.get("GITHUB_OUTPUT")
+              if gh_out:
+                  with open(gh_out, "a", encoding="utf-8") as fh:
+                      fh.write(f"needs_macos={val}\n")
+
+
+          def is_doc_only_path(path: str) -> bool:
+              if not path or path.startswith("/") or "\\" in path:
+                  return False
+              parts = path.split("/")
+              if any(part in ("", ".", "..") for part in parts):
+                  return False
+              return path in DOC_ONLY_EXACT or path.startswith(DOC_ONLY_PREFIXES)
+
+
+          def commit_exists(sha: str) -> bool:
+              if not HEX40_RE.match(sha) or sha == ZERO_SHA:
+                  return False
+              res = subprocess.run(
+                  ["git", "cat-file", "-e", f"{sha}^{{commit}}"],
+                  stdout=subprocess.DEVNULL,
+                  stderr=subprocess.DEVNULL,
+              )
+              return res.returncode == 0
+
+
+          def changed_files(event_name: str) -> list[str] | None:
+              if event_name == "pull_request":
+                  base = os.environ.get("PR_BASE_SHA", "")
+                  if not commit_exists(base):
+                      return None
+                  diff_range = f"{base}...HEAD"
+              elif event_name == "push":
+                  base = os.environ.get("PUSH_BEFORE", "")
+                  if not commit_exists(base):
+                      return None
+                  diff_range = f"{base}..HEAD"
+              else:
+                  return None
+
+              res = subprocess.run(
+                  ["git", "diff", "--name-only", "-z", "--no-renames", diff_range, "--"],
+                  stdout=subprocess.PIPE,
+                  stderr=subprocess.PIPE,
+              )
+              if res.returncode != 0:
+                  return None
+              try:
+                  return [p.decode("utf-8") for p in res.stdout.split(b"\0") if p]
+              except UnicodeDecodeError:
+                  return None
+
+
+          def main() -> int:
+              event_name = os.environ.get("EVENT_NAME", "")
+              paths = changed_files(event_name)
+              if not paths:
+                  emit(True, f"fallback for event={event_name!r} (unavailable or empty diff)")
+                  return 0
+
+              non_doc = [p for p in paths if not is_doc_only_path(p)]
+              if non_doc:
+                  sample = ", ".join(non_doc[:5])
+                  emit(True, f"{len(non_doc)} non-doc path(s): {sample}")
+              else:
+                  emit(False, f"{len(paths)} doc-only path(s)")
+              return 0
+
+
+          sys.exit(main())
+          PY
+
+  verify-macos:
     name: Verify (macos-15)
+    needs: [preflight]
+    if: needs.preflight.outputs.needs_macos == 'true'
     runs-on: macos-15
     timeout-minutes: 20
     steps:
@@ -28,3 +151,42 @@ jobs:
           python3 --version
       - name: Run verification gate
         run: ./Scripts/verify.sh
+
+  ci-gate:
+    name: CI Gate
+    needs: [preflight, verify-macos]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Evaluate CI gate results
+        env:
+          PREFLIGHT_RESULT: ${{ needs.preflight.result }}
+          NEEDS_MACOS: ${{ needs.preflight.outputs.needs_macos }}
+          MACOS_RESULT: ${{ needs.verify-macos.result }}
+        run: |
+          set -euo pipefail
+          echo "preflight=${PREFLIGHT_RESULT} needs_macos=${NEEDS_MACOS} verify-macos=${MACOS_RESULT}"
+          if [[ "$PREFLIGHT_RESULT" != "success" ]]; then
+            echo "CI Gate failed: preflight result is '${PREFLIGHT_RESULT}'." >&2
+            exit 1
+          fi
+          case "$NEEDS_MACOS" in
+            true)
+              if [[ "$MACOS_RESULT" != "success" ]]; then
+                echo "CI Gate failed: macOS verification required but result is '${MACOS_RESULT}'." >&2
+                exit 1
+              fi
+              ;;
+            false)
+              if [[ "$MACOS_RESULT" != "skipped" ]]; then
+                echo "CI Gate failed: expected skipped verify-macos for doc-only change, got '${MACOS_RESULT}'." >&2
+                exit 1
+              fi
+              ;;
+            *)
+              echo "CI Gate failed: unexpected needs_macos value '${NEEDS_MACOS}'." >&2
+              exit 1
+              ;;
+          esac
+          echo "CI Gate passed."

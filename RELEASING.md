@@ -45,7 +45,7 @@ git push origin vX.Y.Z
 Configure under **Repository Settings -> Rules -> Rulesets**:
 
 1. **`main` Branch Ruleset**:
-   - Rules: `Restrict deletions`, `Block force pushes`, `Require a pull request before merging`, and `Require status checks to pass before merging` requiring `Verify (macos-15)`.
+   - Rules: `Restrict deletions`, `Block force pushes`, `Require a pull request before merging`, and `Require status checks to pass before merging` requiring `CI Gate` (which aggregates `Preflight (ubuntu-latest)` and conditional `Verify (macos-15)`).
 2. **`v*` Tag Protection (Two-Ruleset Split)**:
    - Ruleset 1 (`Release Tag Immutability`, target `v*`): `Restrict updates`, `Restrict deletions`, `Block force pushes`, empty bypass list.
    - Ruleset 2 (`Release Tag Creation Gate`, target `v*`): `Restrict creations`, bypass restricted to `Repository admin`.
