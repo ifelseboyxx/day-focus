@@ -12,7 +12,6 @@ enum AppSelfCheck {
         "alarm.fill",
         "alarm",
         "xmark",
-        "externaldrive.badge.checkmark",
         "tray",
         "chevron.right",
         "chevron.left",
@@ -310,10 +309,80 @@ enum AppSelfCheck {
             try? await Task.sleep(for: .milliseconds(550))
             record("collapse-and-smoke", !panelController.uiState.isExpanded && !panel.acceptsMouseMovedEvents)
 
+            await checkMenuBarCard(panelController, record: record)
+
             pendingExitCode = failures == 0 ? 0 : 1
             print(failures == 0 ? "SELFTEST PASS" : "SELFTEST FAIL (\(failures))")
             NSApp.terminate(nil)
         }
+    }
+
+    private static func checkMenuBarCard(
+        _ panelController: DrawerPanelController,
+        record: (String, Bool, String) -> Void
+    ) async {
+        guard let screen = NSScreen.screens.last else {
+            record("menu-bar-card", false, "no display")
+            return
+        }
+        let panel = panelController.panel!
+        let uiState = panelController.uiState
+        let icon = NSRect(x: screen.frame.maxX - 60, y: screen.visibleFrame.maxY, width: 24, height: 24)
+        // Clicks made elsewhere while this runs would otherwise close the card.
+        uiState.isPinned = true
+        defer { uiState.isPinned = false }
+
+        panelController.toggleFromMenuBar(under: icon)
+        try? await Task.sleep(for: .milliseconds(400))
+        let card = panelController.activeDrawerHitRect()
+        let opened = uiState.isExpanded && uiState.isMenuBarCard && panel.isKeyWindow
+        let isBelowIcon = card.maxY <= icon.minY && card.minX < icon.midX && card.maxX > icon.midX
+        let isOnScreen = screen.frame.contains(card)
+
+        panelController.toggleFromMenuBar(under: icon)
+        try? await Task.sleep(for: .milliseconds(60))
+        panelController.toggleFromMenuBar(under: icon)
+        try? await Task.sleep(for: .milliseconds(500))
+        let reopened = uiState.isExpanded && uiState.isMenuBarCard
+
+        panelController.toggleFromMenuBar(under: icon)
+        try? await Task.sleep(for: .milliseconds(650))
+        let closed = !uiState.isExpanded && !uiState.isMenuBarCard && panel.alphaValue == 1
+
+        panelController.toggleFromMenuBar(under: icon)
+        try? await Task.sleep(for: .milliseconds(400))
+        unplugDisplay(of: panelController)
+        try? await Task.sleep(for: .milliseconds(650))
+        let isOnDisplay = NSScreen.screens.contains { $0.frame.contains(NSPoint(x: panel.frame.midX, y: panel.frame.midY)) }
+        let survivesUnplugging = !uiState.isExpanded && !uiState.isMenuBarCard && isOnDisplay
+
+        panelController.toggleFromShortcut()
+        try? await Task.sleep(for: .milliseconds(400))
+        let shortcutUsesBezel = uiState.isExpanded && !uiState.isMenuBarCard
+        panelController.collapse()
+        try? await Task.sleep(for: .milliseconds(550))
+
+        record(
+            "menu-bar-card",
+            opened && isBelowIcon && isOnScreen && reopened && closed && survivesUnplugging && shortcutUsesBezel,
+            "opened=\(opened) below=\(isBelowIcon) onScreen=\(isOnScreen) reopened=\(reopened) closed=\(closed) unplugged=\(survivesUnplugging) shortcut=\(shortcutUsesBezel)"
+        )
+    }
+
+    /// Leaves the panel where a display used to be, which is what AppKit reports right after one is disconnected.
+    private static func unplugDisplay(of panelController: DrawerPanelController) {
+        let gone = BezelRect(x: 20_000, y: 0, width: 1_440, height: 900)
+        panelController.currentMetrics = DisplayBezelMetrics(stripMetrics: BezelStripMetrics(
+            screenFrame: gone,
+            visibleFrame: gone,
+            cameraHousingSize: BezelSize(width: 0, height: 0),
+            hasCameraHousing: false
+        ))
+        let panel = panelController.panel!
+        let frame = panel.frame.offsetBy(dx: 20_000, dy: 0)
+        panel.pinnedTargetFrame = frame
+        panel.setFrame(frame, display: false)
+        panelController.refreshVisibilityAndPosition()
     }
 
     private static func collectMenuKeyEquivalents() -> Set<String> {

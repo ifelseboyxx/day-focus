@@ -196,40 +196,34 @@ public struct AppSettings: Codable, Equatable, Sendable {
 }
 
 public struct DumpDocument: Equatable, Sendable {
+    static let big3Limit = 3
+
     public var activeDateKey: String
     /// Ordered list of 0...3 Big 3 items (no empty placeholder slots).
     public var big3Items: [Big3Item]
     public var inbox: [InboxItem]
     public var pendingCarryover: MorningCarryover?
     public var archives: [DayArchive]
-    public var frontmatterBlock: String?
-    public var titleLine: String?
-    public var extraTrailingContent: String?
 
     public init(
         activeDateKey: String,
         big3Items: [Big3Item] = [],
         inbox: [InboxItem] = [],
         pendingCarryover: MorningCarryover? = nil,
-        archives: [DayArchive] = [],
-        frontmatterBlock: String? = nil,
-        titleLine: String? = nil,
-        extraTrailingContent: String? = nil
+        archives: [DayArchive] = []
     ) {
         self.activeDateKey = activeDateKey
-        self.big3Items = Array(big3Items.prefix(3))
+        self.big3Items = Array(big3Items.prefix(Self.big3Limit))
         self.inbox = inbox
         self.pendingCarryover = pendingCarryover
         self.archives = archives
-        self.frontmatterBlock = frontmatterBlock
-        self.titleLine = titleLine
-        self.extraTrailingContent = extraTrailingContent
     }
 }
 
 public enum StorageSyncStatus: Equatable, Sendable {
     case ready(String)
-    case reloadedFromDisk(Date)
+    /// The chosen folder is gone (moved, renamed, or on an unmounted disk); today's items wait in memory.
+    case folderMissing
     case failed(String)
 }
 

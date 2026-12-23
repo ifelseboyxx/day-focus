@@ -40,6 +40,20 @@ public struct Big3Item: Identifiable, Codable, Equatable, Sendable {
         self.createdAt = createdAt
         self.completedAt = completedAt
     }
+
+    /// Keeps the ID, so the item stays bound to its own line in the file as it moves between sections.
+    init(pinning item: InboxItem) {
+        let isTodo = item.kind == .todo
+        self.init(
+            id: item.id,
+            text: item.text,
+            isDone: isTodo && item.isDone,
+            sourceKind: item.kind,
+            reminderTime: isTodo ? item.reminderTime : nil,
+            createdAt: item.createdAt,
+            completedAt: item.completedAt
+        )
+    }
 }
 
 public struct InboxItem: Identifiable, Codable, Equatable, Sendable {
@@ -67,6 +81,20 @@ public struct InboxItem: Identifiable, Codable, Equatable, Sendable {
         self.reminderTime = kind == .todo ? reminderTime : nil
         self.createdAt = createdAt
         self.completedAt = completedAt
+    }
+
+    /// Keeps the ID for the same reason as `Big3Item.init(pinning:)`.
+    init(unpinning item: Big3Item) {
+        let isTodo = item.sourceKind == .todo
+        self.init(
+            id: item.id,
+            kind: item.sourceKind,
+            text: item.text,
+            isDone: isTodo && item.isDone,
+            reminderTime: isTodo ? item.reminderTime : nil,
+            createdAt: item.createdAt,
+            completedAt: isTodo ? item.completedAt : nil
+        )
     }
 }
 

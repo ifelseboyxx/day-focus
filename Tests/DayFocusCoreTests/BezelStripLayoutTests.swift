@@ -105,4 +105,48 @@ struct BezelStripMetricsTests {
         #expect(popped.midX == Self.externalMetrics.screenFrame.midX)
         #expect(popped.width == compact.width + 28)
     }
+
+    private func menuBarCard(iconX: Double, screenHeight: Double = 900) -> MenuBarCardPlacement {
+        let menuBar: Double = 30
+        let metrics = BezelStripMetrics(
+            screenFrame: BezelRect(x: 100, y: 50, width: 1440, height: screenHeight),
+            visibleFrame: BezelRect(x: 100, y: 50, width: 1440, height: screenHeight - menuBar),
+            cameraHousingSize: BezelSize(width: 0, height: 0),
+            hasCameraHousing: false
+        )
+        return metrics.menuBarCard(
+            under: BezelRect(x: iconX, y: 50 + screenHeight - menuBar, width: 24, height: menuBar),
+            width: 440,
+            maxHeight: 720,
+            gap: 6,
+            screenInset: 8
+        )
+    }
+
+    @Test("Card opens centered right below the menu bar icon")
+    func menuBarCardCentersUnderIcon() {
+        let placement = menuBarCard(iconX: 900)
+        #expect(placement.card.midX == 912)
+        #expect(placement.card.maxY == 914)
+        #expect(placement.iconX == 0.5)
+    }
+
+    @Test("Card stays on the display when the icon is near an edge and still points at the icon")
+    func menuBarCardStaysOnDisplay() {
+        let right = menuBarCard(iconX: 1500)
+        #expect(right.card.maxX == 1532)
+        #expect(right.card.x + right.iconX * right.card.width == 1512)
+
+        let left = menuBarCard(iconX: 110)
+        #expect(left.card.x == 108)
+        #expect(left.card.x + left.iconX * left.card.width == 122)
+    }
+
+    @Test("Card is no taller than the space below the menu bar")
+    func menuBarCardFitsShortDisplay() {
+        #expect(menuBarCard(iconX: 900).card.height == 720)
+        let short = menuBarCard(iconX: 900, screenHeight: 600)
+        #expect(short.card.y == 58)
+        #expect(short.card.maxY == 614)
+    }
 }

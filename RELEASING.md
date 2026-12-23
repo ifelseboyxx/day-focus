@@ -7,6 +7,7 @@ This runbook documents the release invariants, local signed packaging flow, auto
 - **Single-segment SemVer tags**: Use `vX.Y.Z` or prerelease tags such as `vX.Y.Z-rc.N` (no `/` or `+` metadata).
 - **Single changelog source**: Keep release notes in `CHANGELOG.md` under `## [X.Y.Z]` or `## [vX.Y.Z]` (Keep a Changelog format, zero pictographic emojis).
 - **Bundle identifier**: `Scripts/package-app.sh` and `AppMetadata.bundleIdentifier` must use `com.ifelseboyxx.dayfocus`.
+- **Zip asset for in-app updates**: Every release must include the `.zip` with `DayFocus.app` at its top level and the same version as the tag. Installed copies update from it, using the SHA-256 GitHub computes for each asset. The updater inside a published version cannot be fixed later, so test an update from the previous version before announcing a release.
 - **Immutable public tags**: Never delete or force-move a published tag; fix forward with a new patch release.
 - **No automatic commits or pushes**: Packaging and release scripts never run `git commit` or `git push`.
 

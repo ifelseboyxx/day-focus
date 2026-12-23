@@ -143,6 +143,20 @@ enum Snapshot {
                 try? await Task.sleep(for: .seconds(0.4))
             }
 
+            if pages == nil || pages?.contains("menubar") == true, let screen = NSScreen.main {
+                let icon = NSRect(x: screen.frame.maxX - 300, y: screen.visibleFrame.maxY, width: 24, height: 24)
+                panelController.uiState.isPinned = true
+                panelController.expand(source: .menuBar, under: icon)
+                for (appearance, name) in [(NSAppearance.Name.aqua, "light"), (.darkAqua, "dark")] {
+                    NSApp.appearance = NSAppearance(named: appearance)
+                    try? await Task.sleep(for: .seconds(0.6))
+                    capture(to: "\(dir)/menubar-card-\(name).png", window: panel)
+                }
+                panelController.uiState.isPinned = false
+                panelController.collapse()
+                try? await Task.sleep(for: .seconds(0.6))
+            }
+
             if pages == nil || pages?.contains("settings") == true {
                 for mode in ["light", "dark"] {
                     NSApp.appearance = NSAppearance(named: mode == "light" ? .aqua : .darkAqua)

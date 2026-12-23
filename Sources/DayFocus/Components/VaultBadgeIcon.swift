@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// Neutral vault badge shown when storage sits inside a detected Markdown vault directory.
+/// Shown only when a Vault was detected, so people without Obsidian never see it.
 struct VaultBadgeIcon: View {
-    @Environment(\.drawerPalette) private var palette
-    var size: CGFloat = 12
+    let size: CGFloat
 
     var body: some View {
-        Image(systemName: "externaldrive.badge.checkmark")
-            .font(.system(size: size, weight: .medium))
-            .foregroundStyle(palette.accent)
+        Image(nsImage: ObsidianLogo.image)
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
             .frame(width: size, height: size)
-            .accessibilityLabel("Vault")
+            .accessibilityLabel("Obsidian Vault")
     }
 }

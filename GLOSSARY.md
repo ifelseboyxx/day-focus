@@ -12,6 +12,10 @@ _Avoid_: Notch bar, mini pill, status bar strip
 The expanded obsidian-black top-bezel floating `NSPanel` canvas containing **Big 3**, **Unified Inbox**, archive browsing, and capture input.
 _Avoid_: Dropdown window, popup panel, side drawer
 
+**Menu Bar Card**:
+The **Bezel Drawer** shown as a free-standing rounded card right below the menu bar icon, used whenever that icon opened it. Hover, click, and the shortcut always open it from the top bezel.
+_Avoid_: Popover, detached drawer, menu window
+
 **Big 3**:
 The ordered list of 0 to 3 daily top priorities rendered as cards at the top of the **Bezel Drawer** and persisted under `## Big 3` in **Daily Markdown**, without empty placeholder slots.
 _Avoid_: Top 3, pinned goals, priority slots
@@ -40,8 +44,12 @@ _Avoid_: Recurring rule, habit list, daily preset
 The plain-text `YYYY-MM-DD.md` single source of truth stored in `storagePath` (`~/Documents/DayFocus/` by default) that drives two-way sync between the app and external editors.
 _Avoid_: Day log, journal file, scratch note
 
+**Managed Line**:
+A line in **Daily Markdown** or the **Routine Template** file that belongs to one item shown in DayFocus, together with the indented details under it. Every other line belongs to the user and is never changed.
+_Avoid_: Owned line, app line, synced row
+
 **Vault Marker**:
-The neutral footer and settings indicator (`VaultBadgeIcon`) shown when `ObsidianVaultDetector` finds an enclosing `.obsidian` directory within ancestor folders of `storagePath`.
+The unmodified Obsidian logo in the footer and settings (`VaultBadgeIcon`), shown only when `ObsidianVaultDetector` finds an enclosing `.obsidian` directory within ancestor folders of `storagePath`.
 _Avoid_: Obsidian badge, folder indicator, sync icon
 
 **Past-Day Cherry-Pick**:

@@ -17,6 +17,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
     var currentMetrics: DisplayBezelMetrics?
     var cachedScreenHoverZones: [CachedScreenHoverZone] = []
     var openSource: DrawerOpenSource = .shortcut
+    var menuBarIconFrames: () -> [NSRect] = { [] }
 
     nonisolated(unsafe) var globalMouseMoveMonitor: Any?
     nonisolated(unsafe) var localMouseMoveMonitor: Any?
@@ -67,14 +68,6 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         }
     }
 
-    func toggleFromMenuBar() {
-        if uiState.isExpanded {
-            collapse()
-        } else {
-            expand(source: .menuBar)
-        }
-    }
-
     private func cancelTransitionTasks() {
         hoverDwellTask?.cancel()
         hoverDwellTask = nil
@@ -94,8 +87,14 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         resignCollapseTask = nil
     }
 
-    func expand(source: DrawerOpenSource) {
+    /// Opens under `icon` when given one, otherwise out of the top bezel.
+    func expand(source: DrawerOpenSource, under icon: NSRect? = nil) {
+        if uiState.isExpanded && uiState.isMenuBarCard {
+            panel.makeKeyAndOrderFront(nil)
+            return
+        }
         cancelTransitionTasks()
+        panel.alphaValue = 1
         uiState.isReminderPopped = false
         panel.ignoresMouseEvents = false
         panel.acceptsMouseMovedEvents = true
@@ -113,15 +112,17 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
             )
         }
 
-        let screen = TopBezelGeometry.targetScreen() ?? NSScreen.main ?? NSScreen.screens.first
+        let card = icon.flatMap(menuBarCard(under:))
+        let screen = card?.screen ?? TopBezelGeometry.targetScreen() ?? NSScreen.main ?? NSScreen.screens.first
         if let screen {
             applyScreenMetrics(screen)
         }
 
         guard let metrics = currentMetrics else { return }
+        setPosture(card?.posture ?? .bezel)
         let widths = currentCollapsedSideWidths()
         let compactFrame = metrics.compactFrame(widths: widths)
-        let expandedFrame = metrics.expandedFrame(
+        let expandedFrame = card?.panelFrame ?? metrics.expandedFrame(
             drawerWidth: drawerWidth,
             canvasHeight: expandedCanvasHeight,
             earWidth: earWidth
@@ -129,7 +130,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
 
         let needsFrameResize = panel.frame != expandedFrame
         if needsFrameResize {
-            uiState.collapsedHorizontalOffset = reduceMotion ? 0 : (compactFrame.midX - expandedFrame.midX)
+            uiState.collapsedHorizontalOffset = reduceMotion || card != nil ? 0 : (compactFrame.midX - expandedFrame.midX)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             panel.pinnedTargetFrame = expandedFrame
@@ -191,7 +192,7 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
 
         guard uiState.isExpanded || hadPendingExpand else { return }
 
-        let targetOffset: CGFloat = if !reduceMotion, let metrics = currentMetrics {
+        let targetOffset: CGFloat = if !reduceMotion, !uiState.isMenuBarCard, let metrics = currentMetrics {
             metrics.compactFrame(widths: currentCollapsedSideWidths()).midX - metrics.expandedFrame(
                 drawerWidth: drawerWidth,
                 canvasHeight: expandedCanvasHeight,
@@ -242,6 +243,8 @@ final class DrawerPanelController: NSObject, NSWindowDelegate {
         }
 
         cancelTransitionTasks()
+        setPosture(.bezel)
+        panel.alphaValue = 1
         panel.ignoresMouseEvents = false
 
         if let screen = currentScreen ?? TopBezelGeometry.targetScreen() ?? NSScreen.main ?? NSScreen.screens.first {

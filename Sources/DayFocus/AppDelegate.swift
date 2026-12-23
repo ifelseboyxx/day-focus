@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panelController: DrawerPanelController!
     private var hotKeyManager: GlobalHotKeyManager!
     private var statusItem: NSStatusItem!
+    private var clickedIconFrame: NSRect?
     private var settingsWindowController: SettingsWindowController?
     private var updateController: UpdateController!
     private let settingsWindowState = SettingsWindowState()
@@ -44,6 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsWindowState.hotKeyConflict = !hotKeyManager.register(preset: store.settings.hotKeyPreset)
 
         setupStatusItem()
+        panelController.menuBarIconFrames = { [weak self] in
+            [self?.clickedIconFrame, self?.statusItem.button?.window?.frame].compactMap { $0 }
+        }
         store.onBig3DidChange = { [weak self] in
             self?.updateStatusItemIcon()
             self?.panelController.refreshVisibilityAndPosition()
@@ -62,7 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         startReminderTicker()
 
-        updateController = UpdateController(store: store)
+        updateController = UpdateController(store: store) { [weak self] in
+            self?.panelController.uiState.hasActiveDraftText == true || NSApp.windows.contains { window in
+                let editor = window.firstResponder as? NSTextView
+                return window.isVisible && editor?.isEditable == true && editor?.string.isEmpty == false
+            }
+        }
 
         if ProcessInfo.processInfo.environment["APP_SNAPSHOT"] != nil {
             Snapshot.runIfRequested(
@@ -75,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.openAboutPanel()
                 },
                 openUpdate: { [weak self] release in
-                    self?.updateController.presentAvailable(release)
+                    self?.updateController.presentAvailable(release, takingFocus: true)
                 },
                 syncTheme: { [weak self] in
                     self?.applyTheme()
@@ -95,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.openAboutPanel()
                 },
                 openUpdate: { [weak self] release in
-                    self?.updateController.presentAvailable(release)
+                    self?.updateController.presentAvailable(release, takingFocus: true)
                 },
                 syncTheme: { [weak self] in
                     self?.applyTheme()
@@ -114,6 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        updateController?.cancelInstallation()
         reminderTimer?.invalidate()
         reminderTimer = nil
         if let observer = dayChangeObserver {
@@ -232,24 +242,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         button.toolTip = tip
         button.setAccessibilityLabel(tip)
+        // Pressing the icon opens the card, and VoiceOver has no right click to reach the menu.
+        button.setAccessibilityCustomActions([
+            NSAccessibilityCustomAction(name: t.menuShowAction) { [weak self] in
+                Task { @MainActor in self?.showStatusMenu() }
+                return true
+            }
+        ])
     }
 
     @objc private func handleStatusBarClick(_ sender: NSStatusBarButton) {
-        guard let event = NSApp.currentEvent else {
+        // VoiceOver presses the icon without any event.
+        let event = NSApp.currentEvent
+        let icon = statusItem.button?.window?.frame
+        clickedIconFrame = event.flatMap { TopBezelGeometry.clickedIconFrame(icon, event: $0) } ?? icon
+        if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             showStatusMenu()
-            return
-        }
-
-        if event.type == .rightMouseUp {
-            showStatusMenu()
-        } else if store.settings.triggerMode == .menuBarAndShortcut {
-            panelController.toggleFromMenuBar()
         } else {
-            showStatusMenu()
+            panelController.toggleFromMenuBar(under: clickedIconFrame)
         }
     }
 
     private func showStatusMenu() {
+        panelController.makeRoomForStatusMenu()
         let t = store.l10n
         let menu = NSMenu()
 
@@ -331,7 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func menuToggleDrawer() {
-        panelController.toggleFromMenuBar()
+        panelController.toggleFromMenuBar(under: clickedIconFrame)
     }
 
     @objc private func menuOpenSettings() {
@@ -355,7 +370,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func menuShowAvailableUpdate() {
         guard let release = updateController.availableRelease else { return }
-        updateController.presentAvailable(release)
+        updateController.presentAvailable(release, takingFocus: true)
     }
 
     @objc private func menuOpenAbout() {

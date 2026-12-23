@@ -70,14 +70,7 @@ struct MarkdownDocumentCodecTests {
         #expect(tasks[0].text == "检查快捷键冲突")
         #expect(notes.count == 1)
         #expect(notes[0].text == "只保留一份纯 Markdown\n支持外部编辑器直接编辑")
-        #expect(parsed.extraTrailingContent?.contains("## Journal") == true)
-        #expect(parsed.extraTrailingContent?.contains("[[少即是多]]") == true)
-
-        let rendered = MarkdownDocumentCodec.render(parsed)
-        #expect(rendered.contains("tags: [daily, inbox]"))
-        #expect(rendered.contains("# 我的每日收集箱"))
-        #expect(rendered.contains("## Journal"))
-        #expect(rendered.contains("[[少即是多]]"))
+        #expect(MarkdownDocumentCodec.render(parsed) == existingNote)
     }
 
     @Test("Renders DayFocus metadata by default and parses both day-focus and legacy today-dump documents")
@@ -114,7 +107,7 @@ struct MarkdownDocumentCodecTests {
         """
         let parsedLegacy = MarkdownDocumentCodec.parse(legacyMarkdown, fallbackDateKey: "2026-12-14")
         #expect(parsedLegacy.dateKey == "2026-12-14")
-        #expect(parsedLegacy.frontmatterBlock?.contains("type: today-dump") == true)
+        #expect(MarkdownDocumentCodec.render(parsedLegacy) == legacyMarkdown)
         #expect(parsedLegacy.big3Items.map(\.text) == ["历史核心事项"])
         #expect(parsedLegacy.inbox.map(\.text) == ["历史待办", "历史闪念"])
 

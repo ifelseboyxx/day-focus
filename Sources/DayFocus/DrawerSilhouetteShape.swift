@@ -4,6 +4,8 @@ import SwiftUI
 struct DrawerSilhouetteShape: InsettableShape {
     var topCornerRadius: CGFloat
     var bottomCornerRadius: CGFloat
+    /// A free-standing card rounds all four corners and has no ears, because it does not touch the bezel.
+    var isCard = false
     var insetAmount: CGFloat = 0
 
     var animatableData: AnimatablePair<CGFloat, CGFloat> {
@@ -22,6 +24,9 @@ struct DrawerSilhouetteShape: InsettableShape {
 
     func path(in rawRect: CGRect) -> Path {
         let rect = rawRect.insetBy(dx: insetAmount, dy: insetAmount)
+        if isCard {
+            return Path(roundedRect: rect, cornerRadius: max(0, bottomCornerRadius - insetAmount), style: .continuous)
+        }
         let topR = min(topCornerRadius, rect.width * 0.25, rect.height * 0.45)
         let botR = min(bottomCornerRadius, (rect.width - topR * 2) * 0.5, rect.height - topR)
 

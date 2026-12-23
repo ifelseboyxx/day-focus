@@ -90,7 +90,14 @@ extension SettingsView {
             .gridProbe("routineFileRow", area: "", edge: "=routineLead<")
         }
         .onAppear { installRoutineKeyMonitor() }
-        .onDisappear { removeRoutineKeyMonitor() }
+        .onDisappear {
+            removeRoutineKeyMonitor()
+            if let id = editingRoutineID { store.releaseItem(id) }
+        }
+        .onChange(of: editingRoutineID) { old, new in
+            if let old { store.releaseItem(old) }
+            if let new { store.holdItem(new) }
+        }
         .onChange(of: newRoutineText) { _, newValue in
             if routineMentionDismissedText != nil && routineMentionDismissedText != newValue {
                 routineMentionDismissedText = nil
@@ -468,9 +475,7 @@ extension SettingsView {
     private func revealRoutineInFinder() {
         let fileURL = store.routineFileURL
         if !FileManager.default.fileExists(atPath: fileURL.path) {
-            try? FileManager.default.createDirectory(at: store.routineFolderURL, withIntermediateDirectories: true)
-            let initial = RoutineDocumentCodec.render(store.routines)
-            try? initial.write(to: fileURL, atomically: true, encoding: .utf8)
+            store.writeRoutinesMarkdown()
         }
         RevealInFinderHelper.reveal(fileURL: fileURL, fallbackDirectory: store.routineFolderURL)
     }

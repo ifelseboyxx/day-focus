@@ -160,6 +160,35 @@ struct DumpStoreTests {
         #expect(FileManager.default.fileExists(atPath: notesDir.appendingPathComponent("2026-12-15.md").path))
     }
 
+    @Test("Yesterday's Big 3 is offered while something is left, and no longer once all of it is done")
+    func finishedBig3IsNotOfferedAgain() throws {
+        let (settingsDir, notesDir) = try makeTempPair()
+        defer { try? FileManager.default.removeItem(at: settingsDir.deletingLastPathComponent()) }
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(secondsFromGMT: 0)!
+        let day1 = cal.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 12))!
+        var now = day1
+        let store = DumpStore(
+            settingsDirectoryURL: settingsDir,
+            initialSettings: AppSettings(storagePath: notesDir.path),
+            calendar: cal,
+            nowProvider: { now }
+        )
+
+        store.addBig3(text: "写周报")
+        now = day1.addingTimeInterval(24 * 60 * 60)
+        #expect(store.checkMidnightRollover())
+        #expect(store.previousDayBig3Candidates.map(\.text) == ["写周报"])
+
+        store.addBig3(text: "发版")
+        _ = store.toggleBig3(at: 0)
+        now = day1.addingTimeInterval(48 * 60 * 60)
+        #expect(store.checkMidnightRollover())
+        #expect(store.previousDayBig3Candidates.isEmpty)
+        #expect(store.fillBig3FromPreviousDay() == 0)
+        #expect(store.document.big3Items.isEmpty)
+    }
+
     @Test("Switching folder migrates existing daily Markdown notes without overwriting collisions")
     func folderMigrationSafety() throws {
         let (settingsDir, oldDir) = try makeTempPair()

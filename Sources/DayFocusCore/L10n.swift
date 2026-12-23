@@ -286,8 +286,8 @@ public struct L10n: Sendable {
     public var msgSyncedToTodayBig3: String { pick("已同步到今日重点", "已同步到今日重點", "Synced to today's Focus") }
 
     // MARK: - Footer & Sync Status
-    public var externalSynced: String { pick("已同步外部改动", "已同步外部更動", "Synced external edit") }
     public var syncFailed: String { pick("读写失败", "讀寫失敗", "Sync error") }
+    public var storageFolderMissing: String { pick("找不到存储文件夹", "找不到儲存資料夾", "Folder not found") }
     public func detectedVaultHelp(_ name: String) -> String {
         pick("已自动识别 Vault：\(name)", "已自動識別 Vault：\(name)", "Detected Vault: \(name)")
     }
@@ -360,6 +360,7 @@ public struct L10n: Sendable {
     public func menuToggleTitle(_ shortcut: String) -> String {
         pick("展开 / 收起 \(AppMetadata.appName)  (\(shortcut))", "展開 / 收起 \(AppMetadata.appName)  (\(shortcut))", "Toggle \(AppMetadata.appName)  (\(shortcut))")
     }
+    public var menuShowAction: String { pick("显示菜单", "顯示選單", "Show menu") }
     public var menuSettings: String { pick("偏好设置…", "偏好設定…", "Settings…") }
     public var menuRevealMarkdown: String { pick("在 Finder 中打开 Markdown 文件", "在 Finder 中打開 Markdown 檔案", "Reveal Markdown in Finder") }
     public var menuQuit: String { pick("退出 \(AppMetadata.appName)", "結束 \(AppMetadata.appName)", "Quit \(AppMetadata.appName)") }
@@ -367,7 +368,7 @@ public struct L10n: Sendable {
     // MARK: - Updates
     public var menuCheckForUpdates: String { pick("检查更新…", "檢查更新…", "Check for Updates…") }
     public func menuUpdateAvailable(_ version: String) -> String {
-        pick("下载新版本 v\(version)…", "下載新版本 v\(version)…", "Download v\(version)…")
+        pick("更新到 v\(version)…", "更新到 v\(version)…", "Update to v\(version)…")
     }
     public var checkForUpdatesButton: String { pick("检查更新", "檢查更新", "Check for Updates") }
     public var updateChecking: String { pick("正在检查…", "正在檢查…", "Checking…") }
@@ -395,6 +396,33 @@ public struct L10n: Sendable {
         return notes.isEmpty ? head : head + "\n\n" + notes
     }
     public var updateDownloadButton: String { pick("下载更新", "下載更新", "Download") }
+    public var updateInstallButton: String { pick("立即更新", "立即更新", "Update Now") }
+    public var updateRetryButton: String { pick("重试", "重試", "Try Again") }
+    public var updateManualDownloadButton: String { pick("手动下载", "手動下載", "Download Manually") }
+    public var updateReopenButton: String { pick("重新打开", "重新打開", "Reopen") }
+    public func updateDownloading(_ percent: Int) -> String {
+        pick("正在下载 \(percent)%", "正在下載 \(percent)%", "Downloading \(percent)%")
+    }
+    public var updateReady: String {
+        pick("已下载好，写完后重新打开即可更新。", "已下載好，寫完後重新打開即可更新。", "Ready. Reopen when you finish typing.")
+    }
+    public var updateLosesText: String {
+        pick("还有没提交的文字，现在重新打开会丢掉。", "還有沒提交的文字，現在重新打開會遺失。", "Reopening now discards the text you haven't submitted.")
+    }
+    public var updateReopenAnywayButton: String { pick("仍然重新打开", "仍然重新打開", "Reopen Anyway") }
+    public var updateReopening: String { pick("正在重新打开…", "正在重新打開…", "Reopening…") }
+    public func updateInstallFailure(_ failure: UpdateInstaller.Failure) -> String {
+        switch failure {
+        case .downloadFailed:
+            return pick("下载没完成，请检查网络。", "下載沒完成，請檢查網路。", "The download didn't finish. Check your connection.")
+        case .notGenuine:
+            return pick("文件和 GitHub 上发布的对不上，没有安装。", "檔案和 GitHub 上發佈的對不上，沒有安裝。", "The file doesn't match the one on GitHub, so it wasn't installed.")
+        case .needsNewerSystem:
+            return pick("新版本需要更高版本的 macOS。", "新版本需要更高版本的 macOS。", "The new version needs a later macOS.")
+        case .cannotReplace:
+            return pick("没能替换当前版本，请检查权限和磁盘空间。", "沒能取代目前版本，請檢查權限和磁碟空間。", "Couldn't replace the current version. Check permissions and disk space.")
+        }
+    }
     public var updateViewReleaseButton: String { pick("查看详情", "查看詳情", "Release Notes") }
     public var updateLaterButton: String { pick("稍后", "稍後", "Later") }
     public var updateUpToDateTitle: String { pick("已是最新版本", "已是最新版本", "You're up to date") }

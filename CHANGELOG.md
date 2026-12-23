@@ -6,6 +6,62 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+### 新增
+
+- 应用内直接更新：点「立即更新」后自动下载、核对、替换并重新打开，不用再拖 DMG。下载文件与 GitHub 公布的校验值不一致时不会安装；正在输入时会等你写完。从包含此功能的版本开始生效。
+- 左键点菜单栏图标，面板直接在图标下方展开，菜单改为右键打开；悬停、点击顶栏与快捷键仍从屏幕顶部展开。
+
+### 优化
+
+- 存储目录位于 Obsidian Vault 时，改用 Obsidian 官方图标标示。
+
+### 修复
+
+- 昨天的重点全部完成后，不再提示「沿用昨天」。
+- 写回 Markdown 时只改动你操作过的条目，其余内容逐字节保留。此前 `## Tasks` 下的说明文字、小标题与代码块会丢失，`## Meeting Notes` 等标题会被改写成 `## Notes`，子任务层级、`[/]` `[-]` 状态与 `^block-id` 会被破坏。
+- 修复与其他编辑器同时编辑时互相覆盖的问题：保存前先合并磁盘上的最新改动，并能实时识别 Obsidian 等编辑器的原地保存。
+- 外部改动同步后，未变化的条目不再整体刷新，底部也不再一直显示「已同步外部改动」。
+- 自选的存储文件夹被移走或改名后，不再在原位置重建空文件夹，改为在底部提示；期间记录的内容会在文件夹恢复或重新选择后自动写入，中途跨过零点、退出或更新应用也不会丢失。
+- 当天笔记与例行事项分别显示保存状态，其中一个保存成功不再掩盖另一个的失败。
+- 两条同名任务、在其他编辑器中移到别的章节的任务，以及两边同时新建的任务，现在都能正确对应，不再勾错、重复或丢失提醒。
+- 保存笔记时保留文件的创建时间与 Finder 标签；四个及以上反引号的代码块内的示例不再被当成任务。
+- 用 VoiceOver 按菜单栏图标会打开面板，菜单可从「显示菜单」操作打开。
+- 修改例行事项时只改动对应的那一行，`Routines/routines.md` 中手写的说明、标题与代码块不再丢失。
+- 正在编辑的条目被其他编辑器删除，或编辑时跨过零点，已输入的文字不再丢失。
+- 在其他编辑器中修改往日笔记或例行事项后，归档、晨间提示与例行列表会立即更新。
+- 笔记中的第 4 条重点会在腾出位置后立即补上，待办转为闪念时会立即显示其下的缩进内容。
+- 不再覆盖无法读取（非 UTF-8）的文件；关闭「午夜重置」时，跨天不再覆盖当天已有的笔记，也不再把前一天的日期、标题与其他章节带入新文件。
+
+---
+
+### Added
+
+- Update from inside the app. Update Now downloads, verifies, and installs the new version, then reopens DayFocus, with no DMG to drag. A file that does not match the checksum on GitHub is never installed, and DayFocus waits until you finish typing. This works from the first version that includes it.
+- Clicking the menu bar icon opens the drawer right below it, and the menu moves to right-click. Hover, clicking the top strip, and the shortcut still open it from the top of the screen.
+
+### Changed
+
+- Mark a storage folder inside an Obsidian Vault with the official Obsidian logo.
+
+### Fixed
+
+- Stop offering to reuse yesterday's Big 3 once all of it is done.
+- Saving now changes only the items you touched and keeps everything else byte-identical. Previously prose, subheadings, and code blocks under `## Tasks` were lost, headings such as `## Meeting Notes` were rewritten to `## Notes`, and subtask nesting, `[/]` and `[-]` statuses, and `^block-id` anchors were damaged.
+- Stop overwriting edits made at the same time in another editor. DayFocus merges the latest file before saving and notices in-place saves from editors such as Obsidian right away.
+- Keep unchanged items in place after an external edit, and stop showing "Synced external edit" in the footer indefinitely.
+- Stop recreating an empty folder when the storage folder you chose was moved or renamed. The footer reports it, and anything captured meanwhile is written once the folder returns or you pick a new one, even if midnight, a quit, or an update comes in between.
+- Report problems saving the day and the routines separately, so one succeeding no longer hides the other failing.
+- Tell apart tasks with the same text, tasks moved to another section elsewhere, and tasks created on both sides, instead of ticking the wrong one, duplicating it, or dropping its reminder.
+- Keep a note's creation date and Finder tags when saving, and stop reading examples inside longer code fences as tasks.
+- Pressing the menu bar icon with VoiceOver opens the drawer, and its Show menu action opens the menu.
+- Change only the matching line when you edit a routine. Notes, headings, and code blocks you wrote in `Routines/routines.md` are no longer lost.
+- Keep the text you are typing when another editor deletes that item or midnight passes during the edit.
+- Refresh the archive, Morning Whisper, and routine list right away when past days or routines change in another editor.
+- Move a fourth Big 3 line up as soon as there is room, and show the details under a task at once when it becomes a note.
+- Never overwrite a file that cannot be read as UTF-8. With midnight reset turned off, a new day no longer overwrites a note that already exists or inherits the previous day's date, title, and other sections.
+
 ## [1.1.2] - 2026-12-18
 
 ### 优化
@@ -109,7 +165,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Evolved from the MIT-licensed `qizong007/today-dump` v0.1.3 baseline, preserving upstream MIT copyright alongside `ifelseboyxx` in `LICENSE` and keeping read compatibility for legacy `type: today-dump` daily Markdown frontmatter.
 
-[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.1...v1.1.0

@@ -7,11 +7,9 @@ import SwiftUI
 @Observable
 final class UpdateWindowPresentation {
     var release: AppRelease
-    var currentVersion: String
 
-    init(release: AppRelease, currentVersion: String) {
+    init(release: AppRelease) {
         self.release = release
-        self.currentVersion = currentVersion
     }
 }
 
@@ -21,32 +19,20 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
 
     let window: NSWindow
     private let store: DumpStore
+    private unowned let updates: UpdateController
     private let presentation: UpdateWindowPresentation
-    private var onDownloadAction: () -> Void
-    private var onViewReleaseAction: () -> Void
     private var hasPositioned = false
 
-    init(
-        store: DumpStore,
-        release: AppRelease,
-        currentVersion: String,
-        onDownload: @escaping () -> Void,
-        onViewRelease: @escaping () -> Void
-    ) {
+    init(store: DumpStore, updates: UpdateController, release: AppRelease) {
         self.store = store
-        self.presentation = UpdateWindowPresentation(release: release, currentVersion: currentVersion)
-        self.onDownloadAction = onDownload
-        self.onViewReleaseAction = onViewRelease
+        self.updates = updates
+        self.presentation = UpdateWindowPresentation(release: release)
 
         var closeWindow: (() -> Void)?
-        var triggerDownload: (() -> Void)?
-        var triggerViewRelease: (() -> Void)?
-
         let rootView = UpdateAvailableView(
             store: store,
+            updates: updates,
             presentation: presentation,
-            onDownload: { triggerDownload?() },
-            onViewRelease: { triggerViewRelease?() },
             onDismiss: { closeWindow?() }
         )
         let hostingController = NSHostingController(rootView: rootView)
@@ -65,31 +51,15 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
         closeWindow = { [weak self] in
             self?.window.close()
         }
-        triggerDownload = { [weak self] in
-            guard let self else { return }
-            self.onDownloadAction()
-            self.window.close()
-        }
-        triggerViewRelease = { [weak self] in
-            guard let self else { return }
-            self.onViewReleaseAction()
-            self.window.close()
-        }
-
         window.delegate = self
     }
 
+    /// Keeps the release already on screen when none is given.
     @discardableResult
-    func show(
-        release: AppRelease,
-        currentVersion: String,
-        onDownload: @escaping () -> Void,
-        onViewRelease: @escaping () -> Void
-    ) -> NSWindow {
-        presentation.release = release
-        presentation.currentVersion = currentVersion
-        onDownloadAction = onDownload
-        onViewReleaseAction = onViewRelease
+    func show(_ release: AppRelease? = nil, takingFocus: Bool) -> NSWindow {
+        if let release {
+            presentation.release = release
+        }
         refreshLocalizedTitle()
 
         if !hasPositioned {
@@ -98,9 +68,17 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
             hasPositioned = true
         }
 
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if takingFocus {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        } else {
+            window.orderFrontRegardless()
+        }
         return window
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        updates.updateWindowDidClose()
     }
 
     func refreshLocalizedTitle() {
@@ -110,10 +88,10 @@ final class UpdateWindowController: NSObject, NSWindowDelegate {
 
 struct UpdateAvailableView: View {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Bindable var store: DumpStore
-    @Bindable var presentation: UpdateWindowPresentation
-    let onDownload: () -> Void
-    let onViewRelease: () -> Void
+    let updates: UpdateController
+    let presentation: UpdateWindowPresentation
     let onDismiss: () -> Void
 
     private var t: L10n { store.l10n }
@@ -123,7 +101,13 @@ struct UpdateAvailableView: View {
     }
 
     private var sections: [ReleaseNoteSection] {
-        presentation.release.localizedSections(for: t.lang)
+        installsInApp
+            ? presentation.release.localizedChanges(for: t.lang)
+            : presentation.release.localizedSections(for: t.lang)
+    }
+
+    private var installsInApp: Bool {
+        updates.installsInApp(presentation.release)
     }
 
     var body: some View {
@@ -167,7 +151,7 @@ struct UpdateAvailableView: View {
                     .foregroundStyle(.primary)
                     .lineLimit(2)
 
-                Text(t.updateVersionTransition(current: presentation.currentVersion, latest: presentation.release.version))
+                Text(t.updateVersionTransition(current: updates.currentVersion, latest: presentation.release.version))
                     .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -238,18 +222,92 @@ struct UpdateAvailableView: View {
         }
     }
 
+    // MARK: - Footer
+
+    /// One fixed-height row that turns from buttons into progress and into the result, so the window never jumps.
     private var footerSection: some View {
         HStack(spacing: Space.sm) {
-            SettingsAccentLinkButton(t.updateViewReleaseButton, action: onViewRelease)
+            footerContent
+        }
+        .frame(height: Space.xxl + Space.xs)
+        .animation(
+            DrawerTheme.Motion.resolved(DrawerTheme.Motion.mediumEase, reduceMotion: reduceMotion),
+            value: footerStep
+        )
+        .gridProbe("updateFooter", area: "update", edge: "lead")
+    }
 
+    @ViewBuilder
+    private var footerContent: some View {
+        switch updates.installation {
+        case .idle:
+            SettingsAccentLinkButton(t.updateViewReleaseButton) {
+                NSWorkspace.shared.open(presentation.release.pageURL)
+                onDismiss()
+            }
             Spacer(minLength: Space.md)
-
             ThemedSecondaryButton(title: t.updateLaterButton, action: onDismiss)
                 .keyboardShortcut(.cancelAction)
-
-            ThemedPrimaryButton(title: t.updateDownloadButton, action: onDownload)
+            if installsInApp {
+                ThemedPrimaryButton(title: t.updateInstallButton) { updates.install(presentation.release) }
+                    .keyboardShortcut(.defaultAction)
+            } else {
+                ThemedPrimaryButton(title: t.updateDownloadButton, action: downloadManually)
+                    .keyboardShortcut(.defaultAction)
+            }
+        case let .downloading(fraction):
+            let percent = Int(fraction * 100)
+            ProgressView(value: fraction)
+                .progressViewStyle(.linear)
+                .accessibilityLabel(t.updateDownloading(percent))
+            Text(t.updateDownloading(percent))
+                .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .accessibilityHidden(true)
+            ThemedSecondaryButton(title: t.cancelButton) { updates.cancelInstallation() }
+                .keyboardShortcut(.cancelAction)
+        case let .ready(_, isConfirming):
+            footerMessage(isConfirming ? t.updateLosesText : t.updateReady, color: isConfirming ? palette.alertRed : .secondary)
+            Spacer(minLength: Space.md)
+            ThemedSecondaryButton(title: t.updateLaterButton, action: onDismiss)
+                .keyboardShortcut(.cancelAction)
+            ThemedPrimaryButton(title: isConfirming ? t.updateReopenAnywayButton : t.updateReopenButton) { updates.reopen() }
+        case .reopening:
+            footerMessage(t.updateReopening, color: .secondary)
+            Spacer(minLength: Space.md)
+        case let .failed(failure):
+            footerMessage(t.updateInstallFailure(failure), color: palette.alertRed)
+            Spacer(minLength: Space.md)
+            ThemedSecondaryButton(title: t.updateManualDownloadButton, action: downloadManually)
+            ThemedPrimaryButton(title: t.updateRetryButton) { updates.install(presentation.release) }
                 .keyboardShortcut(.defaultAction)
         }
-        .gridProbe("updateFooter", area: "update", edge: "lead")
+    }
+
+    private func footerMessage(_ text: String, color: Color) -> some View {
+        Text(text)
+            .font(.system(size: DrawerTheme.Typography.settingsFooterSize))
+            .foregroundStyle(color)
+            .lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func downloadManually() {
+        updates.openDownload(presentation.release)
+        onDismiss()
+    }
+
+    /// Progress ticks move the bar on their own. Only a change of step cross-fades the row.
+    private var footerStep: Int {
+        switch updates.installation {
+        case .idle: 0
+        case .downloading: 1
+        case .ready(_, isConfirming: false): 2
+        case .ready(_, isConfirming: true): 3
+        case .reopening: 4
+        case .failed: 5
+        }
     }
 }

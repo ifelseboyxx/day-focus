@@ -21,8 +21,13 @@ Status: done
 ### S-003 Pure Markdown Single-Source Persistence
 As a user, I store today's items in `YYYY-MM-DD.md` so edits in Obsidian or another editor reload back without losing custom frontmatter or extra sections.
 Acceptance:
-- [unit] `MarkdownDocumentCodec` round-trips YAML frontmatter, custom H1 titles, and trailing sections verbatim.
-- [unit] `DumpStore` suppresses self-echoes via `lastSyncedMarkdown` on atomic writes.
+- [unit] Changing one item leaves every other line of the file byte-identical.
+- [unit] Edits saved in place or atomically by another editor reload with stable item IDs, and a local change made at the same moment keeps both, even while the other editor has the file emptied or saves again right away.
+- [unit] Tasks with the same text, tasks moved to another section, and tasks created on both sides stay one item each.
+- [unit] A row being typed in stays when another editor deletes it, and is written back only if its text changed.
+- [unit] Past-day edits refresh the archive without reopening the drawer.
+- [unit] A chosen folder that disappears is reported instead of recreated, and unsaved items are written once it returns, also after midnight or a relaunch.
+- [unit] The day file and the routines file report save problems separately.
 Status: done
 
 ## M2 Obsidian Canvas & Big 3
@@ -56,6 +61,7 @@ Status: done
 ### S-008 Daily Routine Templates and Morning Whisper Rollover
 As a user, I define Routine Templates in `Routines/routines.md` and review unfinished items in Morning Whisper after midnight.
 Acceptance:
+- [unit] Changing one routine leaves every other line of `Routines/routines.md` byte-identical.
 - [unit] New dates apply routines once per date key and surface unfinished yesterday items for carryover or dismissal.
 Status: done
 
@@ -138,6 +144,25 @@ As a user relying on VoiceOver or Reduce Motion, I want every icon button, compl
 Acceptance:
 - [unit] Accessibility helper formatters produce localized non-empty labels; Reduce Motion disables spring bounce / continuous pulse scaling in both `DrawerShellView` and `DrawerPanelController`.
 - [snap] Zero missing accessibility coverage reported on primary interactive controls.
+Status: done
+
+## M7 Menu Bar Card and In-App Updates
+
+### S-019 Menu Bar Card
+As a user who works from the menu bar, I want a click on the icon to open the drawer right below it, so my eyes and pointer stay where I clicked.
+Acceptance:
+- [unit] The card is centered under the icon, stays on the display near either edge, and fits short displays.
+- [selftest] Opening, reopening while it closes, and closing work from the icon, and the shortcut still opens from the top bezel.
+- [snap] The card is legible in light and dark.
+UX: Left-click opens the card in every trigger mode and right-click opens the status menu. The card grows out of the icon, or only fades with Reduce Motion.
+Status: done
+
+### S-020 In-App Updates
+As a user, I want to install a new version from the update window, so I never have to drag a `.dmg` again.
+Acceptance:
+- [unit] Only an intact DayFocus of the announced version whose SHA-256 matches GitHub is installed. Every failure leaves the installed app untouched.
+- [snap] The button row turns into progress and into the result without resizing the window.
+UX: Cancel or closing the window stops the update. DayFocus reopens by itself unless text is being typed.
 Status: done
 
 ## Dropped

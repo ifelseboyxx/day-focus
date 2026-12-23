@@ -90,6 +90,22 @@ struct DisplayBezelMetrics: Equatable {
         ).cgRect
     }
 
+    func menuBarCard(
+        under icon: NSRect,
+        width: CGFloat,
+        maxHeight: CGFloat,
+        gap: CGFloat,
+        screenInset: CGFloat
+    ) -> MenuBarCardPlacement {
+        stripMetrics.menuBarCard(
+            under: icon.bezelRect,
+            width: width,
+            maxHeight: maxHeight,
+            gap: gap,
+            screenInset: screenInset
+        )
+    }
+
     func hoverTriggerRect(widths: CollapsedSideWidths = CollapsedSideWidths()) -> NSRect {
         stripMetrics.hoverTriggerRect(
             focusLabelWidth: Double(widths.focusLabelWidth),
@@ -155,5 +171,24 @@ enum TopBezelGeometry {
             return edgeMatched
         }
         return NSScreen.main ?? screens.first
+    }
+
+    /// Every display shows its own copy of the menu bar icon, but AppKit reports the frame of only one.
+    /// When the click landed on another copy, the pointer tells where that one is.
+    static func clickedIconFrame(_ reported: NSRect?, event: NSEvent) -> NSRect? {
+        guard let reported else { return nil }
+        let pointer = NSEvent.mouseLocation
+        guard event.type == .leftMouseUp || event.type == .rightMouseUp,
+              !reported.insetBy(dx: -1, dy: -1).contains(pointer),
+              let screen = NSScreen.screens.first(where: { NSMouseInRect(pointer, $0.frame, false) }) else {
+            return reported
+        }
+        let menuBarBottom = min(screen.visibleFrame.maxY, screen.frame.maxY - reported.height)
+        return NSRect(
+            x: pointer.x - reported.width / 2,
+            y: menuBarBottom,
+            width: reported.width,
+            height: screen.frame.maxY - menuBarBottom
+        )
     }
 }

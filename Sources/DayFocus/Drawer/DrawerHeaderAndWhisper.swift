@@ -275,42 +275,29 @@ extension InboxDrawerView {
             .help(t.activeFileHelp(store.activeMarkdownFileURL.path))
             .accessibilityLabel(t.activeFileHelp(fileName))
 
-        case .reloadedFromDisk:
-            Button {
-                onOpenSettings()
-            } label: {
-                HStack(spacing: Space.xs) {
-                    if store.detectedObsidianVault != nil {
-                        VaultBadgeIcon(size: DrawerTheme.Metrics.vaultBadgeDrawerSize)
-                    } else {
-                        Circle()
-                            .fill(palette.accent.opacity(0.9))
-                            .frame(width: DrawerTheme.Metrics.footerDotSize, height: DrawerTheme.Metrics.footerDotSize)
-                    }
-                    Text(t.externalSynced)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(palette.accent.opacity(0.9))
-                }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(t.externalSynced)
+        case .folderMissing:
+            storageWarningButton(t.storageFolderMissing, detail: store.settings.storagePath)
 
         case .failed(let reason):
-            Button {
-                onOpenSettings()
-            } label: {
-                HStack(spacing: Space.xs) {
-                    Circle()
-                        .fill(palette.syncWarning.opacity(0.9))
-                        .frame(width: DrawerTheme.Metrics.footerDotSize, height: DrawerTheme.Metrics.footerDotSize)
-                    Text(t.syncFailed)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(palette.syncWarning.opacity(0.9))
-                }
-            }
-            .buttonStyle(.plain)
-            .help(reason)
-            .accessibilityLabel("\(t.syncFailed): \(reason)")
+            storageWarningButton(t.syncFailed, detail: reason)
         }
+    }
+
+    private func storageWarningButton(_ title: String, detail: String) -> some View {
+        Button {
+            onOpenSettings()
+        } label: {
+            HStack(spacing: Space.xs) {
+                Circle()
+                    .fill(palette.syncWarning.opacity(0.9))
+                    .frame(width: DrawerTheme.Metrics.footerDotSize, height: DrawerTheme.Metrics.footerDotSize)
+                Text(title)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(palette.syncWarning.opacity(0.9))
+            }
+        }
+        .buttonStyle(.plain)
+        .help(detail)
+        .accessibilityLabel("\(title): \(detail)")
     }
 }

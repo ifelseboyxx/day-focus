@@ -61,9 +61,9 @@ extension DumpStore {
             }
 
             // Also migrate Routines/routines.md if present in the old folder
-            let oldRoutineFile = currentURL.appendingPathComponent("Routines/routines.md")
-            let newRoutineFolder = destURL.appendingPathComponent("Routines", isDirectory: true)
-            let newRoutineFile = newRoutineFolder.appendingPathComponent("routines.md")
+            let oldRoutineFile = currentURL.appendingPathComponent(Self.routineFilePath)
+            let newRoutineFile = destURL.appendingPathComponent(Self.routineFilePath)
+            let newRoutineFolder = newRoutineFile.deletingLastPathComponent()
             if fm.fileExists(atPath: oldRoutineFile.path), !fm.fileExists(atPath: newRoutineFile.path) {
                 try? fm.createDirectory(at: newRoutineFolder, withIntermediateDirectories: true)
                 if (try? fm.moveItem(at: oldRoutineFile, to: newRoutineFile)) == nil,
@@ -87,65 +87,46 @@ extension DumpStore {
     }
 
     public func reloadFromDisk(force: Bool = false) {
-        let fileURL = activeMarkdownFileURL
-
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
-            if force {
-                refreshArchivesFromFolder()
+        let folderReturned = isStorageFolderMissing
+        guard ensureStorageFolder() else { return }
+        if folderReturned || unsavedFiles[fileName(of: .today)] != nil {
+            save(.today)
+            if folderReturned {
+                reloadRoutinesFromDisk()
+                startDirectoryWatcher()
             }
-            if force || lastSyncedMarkdown != nil {
-                document.big3Items = []
-                document.inbox = []
-                document.frontmatterBlock = nil
-                document.titleLine = nil
-                document.extraTrailingContent = nil
-                lastSyncedMarkdown = nil
-                if !force {
-                    refreshArchivesFromFolder()
-                }
-                evaluateReminders(emitTrigger: false)
-                syncStatus = .ready(fileURL.lastPathComponent)
-                onBig3DidChange?()
-            }
+            saveEarlierDays()
+            refreshArchivesAndCarryover()
+            evaluateReminders(emitTrigger: false)
             return
         }
+        if !unsavedEarlierDays.isEmpty {
+            saveEarlierDays()
+            refreshArchivesAndCarryover()
+        }
 
-        do {
-            let content = try String(contentsOf: fileURL, encoding: .utf8)
-            if !force && content == lastSyncedMarkdown {
-                return
-            }
-
+        guard let (exists, hasChanged) = load(.today) else { return }
+        if exists {
+            guard hasChanged || force else { return }
             refreshArchivesFromFolder()
-            let parsed = MarkdownDocumentCodec.parse(
-                content,
-                fallbackDateKey: document.activeDateKey,
-                referenceDate: nowProvider(),
-                timeZone: activeTimeZone
-            )
-            document.big3Items = parsed.big3Items
-            reapplyPersistedBig3Focus()
-            document.inbox = parsed.inbox
-            document.frontmatterBlock = parsed.frontmatterBlock
-            document.titleLine = parsed.titleLine
-            document.extraTrailingContent = parsed.extraTrailingContent
-            lastSyncedMarkdown = content
-
-            syncStatus = force ? .ready(fileURL.lastPathComponent) : .reloadedFromDisk(nowProvider())
             evaluateReminders(emitTrigger: !force)
+        } else if force || syncedLayout != nil {
+            clearDayItems()
+            refreshArchivesFromFolder()
+            evaluateReminders(emitTrigger: false)
             onBig3DidChange?()
-        } catch {
-            syncStatus = .failed(error.localizedDescription)
         }
     }
 
-    func reconfigureStorageAndReload() {
+    func reconfigureStorageAndReload(createFolder: Bool) {
         externalReloadTask?.cancel()
         externalReloadTask = nil
+        pendingChange = []
         undoStack.removeAll()
         archiveCache.removeAll()
-        ensureStorageDirectoryExists()
-        lastSyncedMarkdown = nil
+        if createFolder {
+            try? FileManager.default.createDirectory(at: activeStorageDirectoryURL, withIntermediateDirectories: true)
+        }
         detectedObsidianVault = ObsidianVaultDetector.detectVault(containing: settings.storagePath)
 
         let todayKey = DateKeyFormatter.dateKey(for: nowProvider(), calendar: activeCalendar)
@@ -154,100 +135,118 @@ extension DumpStore {
         if dateChanged {
             resetReminderSessionStateForNewDay()
         }
-        document.big3Items = []
-        document.inbox = []
-        document.frontmatterBlock = nil
-        document.titleLine = nil
-        document.extraTrailingContent = nil
 
-        loadActiveFileFromDiskIfPresent()
+        // Whatever the old place has not received follows the user to the new one.
+        let folderWasMissing = isStorageFolderMissing
+        storageFailures = [:]
+        if !dateChanged, folderWasMissing || unsavedFiles[fileName(of: .today)] != nil {
+            save(.today)
+        } else {
+            openActiveDay()
+        }
+        if !folderWasMissing, unsavedFiles[fileName(of: .routines)] == nil {
+            clearRoutines()
+        } else if syncedRoutines != nil || !routines.isEmpty {
+            save(.routines)
+        }
+        saveEarlierDays()
         applyRoutinesForActiveDayIfNeeded()
         refreshArchivesFromFolder()
         refreshMorningCarryoverIfNeeded()
         evaluateReminders(emitTrigger: false)
 
-        syncStatus = .ready(activeMarkdownFileURL.lastPathComponent)
         onBig3DidChange?()
         startDirectoryWatcher()
     }
 
-    func loadActiveFileFromDiskIfPresent() {
-        let fileURL = activeMarkdownFileURL
-        guard FileManager.default.fileExists(atPath: fileURL.path),
-              let content = try? String(contentsOf: fileURL, encoding: .utf8) else {
-            return
+    /// Shows the active day from its file, together with anything that file has not received yet.
+    func openActiveDay() {
+        clearDayItems()
+        restoreUnsavedDay()
+        if unsavedFiles[fileName(of: .today)] != nil {
+            save(.today)
+        } else if ensureStorageFolder() {
+            _ = load(.today)
         }
+    }
 
-        let parsed = MarkdownDocumentCodec.parse(
+    func startDirectoryWatcher() {
+        watcher.watch(
+            directoryURL: activeStorageDirectoryURL,
+            todayFileName: activeMarkdownFileURL.lastPathComponent
+        ) { [weak self] change in
+            Task { @MainActor [weak self] in
+                self?.scheduleReload(change)
+            }
+        }
+    }
+
+    func scheduleReload(_ change: StorageChange) {
+        pendingChange.formUnion(change)
+        externalReloadTask?.cancel()
+        externalReloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(160))
+            guard !Task.isCancelled, let self else { return }
+            let change = self.pendingChange
+            self.pendingChange = []
+            if change.contains(.today) { self.reloadFromDisk(force: false) }
+            if change.contains(.routines) { self.reloadRoutinesFromDisk() }
+            if change.contains(.pastDays) {
+                self.saveEarlierDays()
+                self.refreshArchivesAndCarryover()
+            }
+        }
+    }
+
+    // MARK: - Merging
+
+    func parseDay(_ content: String, dateKey: String) -> ParsedMarkdownDay {
+        MarkdownDocumentCodec.parse(
             content,
-            fallbackDateKey: document.activeDateKey,
+            fallbackDateKey: dateKey,
             referenceDate: nowProvider(),
             timeZone: activeTimeZone
         )
-        document.big3Items = parsed.big3Items
-        reapplyPersistedBig3Focus()
-        document.inbox = parsed.inbox
-        document.frontmatterBlock = parsed.frontmatterBlock
-        document.titleLine = parsed.titleLine
-        document.extraTrailingContent = parsed.extraTrailingContent
-        lastSyncedMarkdown = content
     }
 
-    private func reapplyPersistedBig3Focus() {
-        guard settings.focusedBig3DateKey == document.activeDateKey,
-              let targetText = settings.focusedBig3Text, !targetText.isEmpty else {
-            return
-        }
-        var matched = false
-        for i in document.big3Items.indices {
-            if !matched && !document.big3Items[i].isDone && document.big3Items[i].text == targetText {
-                document.big3Items[i].isFocused = true
-                matched = true
-            } else {
-                document.big3Items[i].isFocused = false
-            }
-        }
+    /// Items that come, go, or change section can change how nearby lines read: a fourth Big 3 moves up, or details
+    /// under a task become part of a Note. Plain edits cannot, so they skip the extra read.
+    func showUncoveredLines(since previous: DailyMarkdownLayout?) {
+        guard let current = syncedLayout, previous?.sectionsByID != current.sectionsByID else { return }
+        let reread = parseDay(current.text, dateKey: document.activeDateKey)
+        let values = reread.layout.items.map(\.value)
+        guard !values.elementsEqual(current.items.map(\.value), by: { $0.isWritten(like: $1) && $0.isDone == $1.isDone }) else { return }
+        adopt(reread)
     }
 
-    private func startDirectoryWatcher() {
-        let dir = activeStorageDirectoryURL
-        watcher.watch(directoryURL: dir) { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.externalReloadTask?.cancel()
-                self.externalReloadTask = Task { [weak self] in
-                    try? await Task.sleep(for: .milliseconds(160))
-                    guard !Task.isCancelled else { return }
-                    self?.reloadFromDisk(force: false)
-                }
-            }
-        }
-    }
-
-    private func ensureStorageDirectoryExists() {
-        try? FileManager.default.createDirectory(at: activeStorageDirectoryURL, withIntermediateDirectories: true)
-    }
-
-    func writeActiveMarkdown() {
-        ensureStorageDirectoryExists()
-        let day = ParsedMarkdownDay(
-            dateKey: document.activeDateKey,
+    func adopt(_ incoming: ParsedMarkdownDay) {
+        let merged = DailyMarkdownMerge.merge(
+            synced: syncedLayout,
             big3Items: document.big3Items,
             inbox: document.inbox,
-            frontmatterBlock: document.frontmatterBlock,
-            titleLine: document.titleLine,
-            extraTrailingContent: document.extraTrailingContent
+            incoming: incoming,
+            held: Set(heldItems.keys)
         )
-        let markdown = MarkdownDocumentCodec.render(day, timeZone: activeTimeZone)
-        let fileURL = activeMarkdownFileURL
-
-        do {
-            guard let data = markdown.data(using: .utf8) else { return }
-            try data.write(to: fileURL, options: .atomic)
-            lastSyncedMarkdown = markdown
-            syncStatus = .ready(fileURL.lastPathComponent)
-        } catch {
-            syncStatus = .failed(error.localizedDescription)
+        noteHeldRemovals(from: syncedLayout, to: merged.layout)
+        syncedLayout = merged.layout
+        document.inbox = merged.inbox
+        if document.big3Items != merged.big3Items {
+            document.big3Items = merged.big3Items
+            alignBig3Focus()
+            onBig3DidChange?()
         }
+    }
+
+    func alignBig3Focus() {
+        if let focused = focusedBig3Item {
+            settings.focusedBig3Text = focused.text
+            return
+        }
+        guard settings.focusedBig3DateKey == document.activeDateKey,
+              let target = settings.focusedBig3Text, !target.isEmpty,
+              let index = document.big3Items.firstIndex(where: { !$0.isDone && $0.text == target }) else {
+            return
+        }
+        document.big3Items[index].isFocused = true
     }
 }

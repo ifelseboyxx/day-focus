@@ -26,7 +26,7 @@ public final class DumpStore {
             guard settings != oldValue else { return }
             persistSettings()
             if settings.storagePath != oldValue.storagePath || settings.timeZoneIdentifier != oldValue.timeZoneIdentifier {
-                reconfigureStorageAndReload()
+                reconfigureStorageAndReload(createFolder: settings.storagePath != oldValue.storagePath)
             } else if settings.midnightResetEnabled != oldValue.midnightResetEnabled {
                 refreshMorningCarryoverIfNeeded()
             } else if settings.focusPreviewMaxChars != oldValue.focusPreviewMaxChars
@@ -35,7 +35,9 @@ public final class DumpStore {
             }
         }
     }
-    public internal(set) var syncStatus: StorageSyncStatus
+    var isStorageFolderMissing = false
+    /// Why a file could not be read or written, by its path in the storage folder.
+    var storageFailures: [String: String] = [:]
     public internal(set) var detectedObsidianVault: DetectedObsidianVault?
     public private(set) var transientMessage: String?
     public internal(set) var activeDueReminders: [ActiveReminder] = []
@@ -52,6 +54,7 @@ public final class DumpStore {
 
     @ObservationIgnored public let settingsDirectoryURL: URL
     @ObservationIgnored private let settingsFileURL: URL
+    @ObservationIgnored private let unsavedFilesURL: URL
     @ObservationIgnored private let overrideCalendar: Calendar?
     @ObservationIgnored let nowProvider: () -> Date
     @ObservationIgnored let watcher = DirectoryChangeWatcher()
@@ -75,7 +78,16 @@ public final class DumpStore {
         let archive: DayArchive?
     }
 
-    @ObservationIgnored var lastSyncedMarkdown: String?
+    /// The active file as last read or written; `nil` while the day has no file.
+    @ObservationIgnored var syncedLayout: DailyMarkdownLayout?
+    /// `Routines/routines.md` as last read or written; `nil` while it does not exist.
+    @ObservationIgnored var syncedRoutines: DailyMarkdownLayout?
+    /// What files have not received yet, by their path in the storage folder.
+    @ObservationIgnored var unsavedFiles: [String: UnsavedText] = [:] {
+        didSet { if unsavedFiles != oldValue { UnsavedText.store(unsavedFiles, at: unsavedFilesURL) } }
+    }
+    @ObservationIgnored var heldItems: [UUID: HeldItem] = [:]
+    @ObservationIgnored var pendingChange: StorageChange = []
     @ObservationIgnored private var messageTask: Task<Void, Never>?
     @ObservationIgnored var externalReloadTask: Task<Void, Never>?
     @ObservationIgnored var dismissedRemindersByID: [UUID: ReminderTime] = [:]
@@ -109,6 +121,7 @@ public final class DumpStore {
     ) {
         self.settingsDirectoryURL = settingsDirectoryURL
         self.settingsFileURL = settingsDirectoryURL.appendingPathComponent("settings.json")
+        self.unsavedFilesURL = settingsDirectoryURL.appendingPathComponent("unsaved.json")
         self.overrideCalendar = calendar
         self.nowProvider = nowProvider
 
@@ -126,9 +139,11 @@ public final class DumpStore {
 
         let todayKey = DateKeyFormatter.dateKey(for: nowProvider(), calendar: initialCal)
         self.document = DumpDocument(activeDateKey: todayKey)
-        self.syncStatus = .ready(Self.activeFileURL(for: resolvedSettings, dateKey: todayKey).lastPathComponent)
+        self.unsavedFiles = UnsavedText.load(from: unsavedFilesURL)
 
-        reconfigureStorageAndReload()
+        restoreUnsavedDay()
+        restoreUnsavedRoutines()
+        reconfigureStorageAndReload(createFolder: initialSettings != nil)
     }
 
     // MARK: - Active File Paths (Daily Markdown Single Source of Truth)
@@ -141,13 +156,15 @@ public final class DumpStore {
         URL(fileURLWithPath: settings.storagePath, isDirectory: true)
     }
 
+    nonisolated static let routineFilePath = "Routines/routines.md"
+
     /// Dedicated subfolder for routine todo templates (`<storagePath>/Routines/routines.md`).
     public var routineFolderURL: URL {
-        activeStorageDirectoryURL.appendingPathComponent("Routines", isDirectory: true)
+        routineFileURL.deletingLastPathComponent()
     }
 
     public var routineFileURL: URL {
-        routineFolderURL.appendingPathComponent("routines.md")
+        activeStorageDirectoryURL.appendingPathComponent(Self.routineFilePath)
     }
 
     private static func activeFileURL(for settings: AppSettings, dateKey: String) -> URL {
@@ -240,13 +257,12 @@ public final class DumpStore {
         return appendEllipsis ? "\(prefix)…" : prefix
     }
 
-    /// Previous day's Big 3 candidates available to fill today when today's Big 3 is empty.
+    /// What the previous day left unfinished, offered while today's Big 3 is empty.
     public var previousDayBig3Candidates: [Big3Item] {
         guard let latest = document.archives.first(where: { $0.dateKey < document.activeDateKey && !$0.big3.isEmpty }) else {
             return []
         }
-        let unfinished = latest.big3.filter { !$0.isDone }
-        return unfinished.isEmpty ? latest.big3 : unfinished
+        return latest.big3.filter { !$0.isDone }
     }
 
     public var completedInboxTodoCount: Int {

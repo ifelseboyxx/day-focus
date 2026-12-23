@@ -126,6 +126,12 @@ extension InboxDrawerView {
         uiState.isEditingInline = isAddingBig3Inline || editingBig3ID != nil || editingInboxID != nil || editingReminder != nil
     }
 
+    func handleEditedItemChange(from old: UUID?, to new: UUID?) {
+        if let old { store.releaseItem(old) }
+        if let new { store.holdItem(new) }
+        syncEditingInlineFlag()
+    }
+
     func cancelInlineEditing() {
         if editingReminder != nil {
             closeReminderEditor()

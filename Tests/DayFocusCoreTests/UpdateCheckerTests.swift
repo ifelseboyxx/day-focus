@@ -60,6 +60,35 @@ struct UpdateCheckerTests {
         #expect(throws: UpdateChecker.CheckError.malformed) { try UpdateChecker.parseRelease(Data("{}".utf8)) }
     }
 
+    @Test("Offers the zip for in-app updates only when GitHub lists its checksum")
+    func parsesPackageWithChecksum() throws {
+        func package(digest: String) throws -> ReleasePackage? {
+            let json = """
+            {"tag_name":"v2.0.0","html_url":"https://example.com/v2.0.0","assets":[
+             {"name":"DayFocus.dmg","browser_download_url":"https://example.com/a.dmg","digest":"sha256:dd"},
+             {"name":"DayFocus.zip","browser_download_url":"https://example.com/a.zip"\(digest)}]}
+            """
+            return try UpdateChecker.parseRelease(Data(json.utf8)).package
+        }
+        let url = try #require(URL(string: "https://example.com/a.zip"))
+        #expect(try package(digest: #","digest":"sha256:ab12""#) == ReleasePackage(url: url, sha256: "ab12"))
+        #expect(try package(digest: "") == nil)
+        #expect(try package(digest: #","digest":null"#) == nil)
+        #expect(try package(digest: #","digest":"md5:ab12""#) == nil)
+    }
+
+    @Test("In-app update notes leave out the help for installing by hand")
+    func changesLeaveOutInstallHelp() {
+        let release = AppRelease(
+            version: "2.0.0",
+            pageURL: AppMetadata.releasesURL,
+            dmgURL: nil,
+            notes: "### 新增\n- 主题\n\n### 首次安装说明\n- 执行 `xattr -cr /Applications/DayFocus.app`。"
+        )
+        #expect(release.localizedSections(for: .zhHans).map(\.title) == ["新增", "首次安装说明"])
+        #expect(release.localizedChanges(for: .zhHans).map(\.title) == ["新增"])
+    }
+
     @Test("Parses bilingual markdown release notes into clean localized sections")
     func parsesStructuredLocalizedReleaseNotes() {
         let body = """

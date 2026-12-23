@@ -82,36 +82,27 @@ extension DumpStore {
         document.activeDateKey = todayKey
         undoStack.removeAll()
         resetReminderSessionStateForNewDay()
+        storageFailures = [:]
+        defer { startDirectoryWatcher() }
 
         if settings.midnightResetEnabled {
-            document.big3Items = []
-            document.inbox = []
-            document.frontmatterBlock = nil
-            document.titleLine = nil
-            document.extraTrailingContent = nil
-            lastSyncedMarkdown = nil
-
-            loadActiveFileFromDiskIfPresent()
+            openActiveDay()
+            saveEarlierDays()
             applyRoutinesForActiveDayIfNeeded()
             refreshArchivesFromFolder()
             refreshMorningCarryoverIfNeeded()
             evaluateReminders(emitTrigger: false)
-            syncStatus = .ready(activeMarkdownFileURL.lastPathComponent)
             onBig3DidChange?()
             return true
         } else {
+            syncedLayout = nil
             document.pendingCarryover = nil
             settings.handledCarryoverDateKey = todayKey
             if settings.focusedBig3Text != nil {
                 settings.focusedBig3DateKey = todayKey
             }
-            if !document.big3Items.isEmpty
-                || !document.inbox.isEmpty
-                || FileManager.default.fileExists(atPath: activeMarkdownFileURL.path) {
-                writeActiveMarkdown()
-            } else {
-                syncStatus = .ready(activeMarkdownFileURL.lastPathComponent)
-            }
+            writeActiveMarkdown()
+            saveEarlierDays()
             applyRoutinesForActiveDayIfNeeded()
             refreshArchivesFromFolder()
             evaluateReminders(emitTrigger: false)
@@ -190,23 +181,20 @@ extension DumpStore {
     func refreshArchivesFromFolder() {
         let folderURL = activeStorageDirectoryURL
         let resourceKeys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
-        guard let files = try? FileManager.default.contentsOfDirectory(
+        let files = (try? FileManager.default.contentsOfDirectory(
             at: folderURL,
             includingPropertiesForKeys: resourceKeys,
             options: [.skipsHiddenFiles]
-        ) else {
-            archiveCache.removeAll()
-            document.archives = []
-            return
-        }
+        )) ?? []
 
         let dateRegex = "^\\d{4}-\\d{2}-\\d{2}$"
-        var loaded: [DayArchive] = []
+        let unsavedDays = unsavedEarlierDays
+        var loaded = unsavedDays.map { archive(of: $0.text, dateKey: $0.dateKey) }.filter { !$0.isEmpty }
         var validURLs = Set<URL>()
 
         for url in files where url.pathExtension.lowercased() == "md" {
             let stem = url.deletingPathExtension().lastPathComponent
-            guard stem != document.activeDateKey,
+            guard stem != document.activeDateKey, !unsavedDays.contains(where: { $0.dateKey == stem }),
                   stem.range(of: dateRegex, options: .regularExpression) != nil else {
                 continue
             }
@@ -230,18 +218,7 @@ extension DumpStore {
                 continue
             }
 
-            let parsed = MarkdownDocumentCodec.parse(
-                content,
-                fallbackDateKey: stem,
-                referenceDate: nowProvider(),
-                timeZone: activeTimeZone
-            )
-            let candidate = DayArchive(
-                dateKey: stem,
-                fileURL: url,
-                big3: parsed.big3Items,
-                inbox: parsed.inbox
-            )
+            let candidate = archive(of: content, dateKey: stem)
             let resolvedArchive: DayArchive? = candidate.isEmpty ? nil : candidate
             archiveCache[url] = ArchiveCacheEntry(
                 modificationDate: modDate,
@@ -254,7 +231,18 @@ extension DumpStore {
         }
 
         archiveCache = archiveCache.filter { validURLs.contains($0.key) }
-        document.archives = loaded.sorted { $0.dateKey > $1.dateKey }
+        let archives = loaded.sorted { $0.dateKey > $1.dateKey }
+        if document.archives != archives { document.archives = archives }
+    }
+
+    private func archive(of content: String, dateKey: String) -> DayArchive {
+        let day = parseDay(content, dateKey: dateKey)
+        return DayArchive(
+            dateKey: dateKey,
+            fileURL: activeStorageDirectoryURL.appendingPathComponent("\(dateKey).md"),
+            big3: day.big3Items,
+            inbox: day.inbox
+        )
     }
 
     func refreshMorningCarryoverIfNeeded() {

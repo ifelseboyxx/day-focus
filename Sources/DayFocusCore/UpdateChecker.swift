@@ -7,12 +7,15 @@ public struct AppRelease: Equatable, Sendable {
     public let pageURL: URL
     /// Direct download of the macOS DMG, when the release has one.
     public let dmgURL: URL?
+    /// What DayFocus installs by itself. Nil when GitHub lists no checksum to verify the file against.
+    public let package: ReleasePackage?
     public let notes: String
 
-    public init(version: String, pageURL: URL, dmgURL: URL?, notes: String) {
+    public init(version: String, pageURL: URL, dmgURL: URL?, package: ReleasePackage? = nil, notes: String) {
         self.version = version
         self.pageURL = pageURL
         self.dmgURL = dmgURL
+        self.package = package
         self.notes = notes
     }
 
@@ -37,6 +40,13 @@ public struct AppRelease: Equatable, Sendable {
 
     public func localizedSections(for lang: ResolvedLanguage) -> [ReleaseNoteSection] {
         ReleaseNotesParser.parse(localizedNotes(for: lang))
+    }
+
+    /// Leaves out the first-launch help the release workflow appends, which only applies to installing by hand.
+    public func localizedChanges(for lang: ResolvedLanguage) -> [ReleaseNoteSection] {
+        localizedSections(for: lang).filter { section in
+            !section.items.contains { $0.contains("xattr -cr") }
+        }
     }
 }
 
@@ -202,6 +212,7 @@ public enum UpdateChecker {
             struct Asset: Decodable {
                 let name: String
                 let browser_download_url: URL
+                let digest: String?
             }
             let tag_name: String
             let html_url: URL
@@ -216,7 +227,19 @@ public enum UpdateChecker {
         var version = payload.tag_name
         if version.first == "v" || version.first == "V" { version.removeFirst() }
         let dmg = payload.assets.first { $0.name.lowercased().hasSuffix(".dmg") }?.browser_download_url
-        return AppRelease(version: version, pageURL: payload.html_url, dmgURL: dmg, notes: payload.body ?? "")
+        let zip = payload.assets.first { $0.name.lowercased().hasSuffix(".zip") }
+        let digestPrefix = "sha256:"
+        let package = zip.flatMap { asset -> ReleasePackage? in
+            guard let digest = asset.digest, digest.hasPrefix(digestPrefix) else { return nil }
+            return ReleasePackage(url: asset.browser_download_url, sha256: String(digest.dropFirst(digestPrefix.count)))
+        }
+        return AppRelease(
+            version: version,
+            pageURL: payload.html_url,
+            dmgURL: dmg,
+            package: package,
+            notes: payload.body ?? ""
+        )
     }
 
     public static func fetchLatestRelease(
