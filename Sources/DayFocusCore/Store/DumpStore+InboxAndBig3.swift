@@ -63,7 +63,7 @@ extension DumpStore {
 
     public func updateInboxText(_ id: UUID, text: String) {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty,
+        guard !cleaned.isEmpty, !isUntouchedDraft(cleaned, of: id),
               let index = document.inbox.firstIndex(where: { $0.id == id }) else { return }
         let oldText = document.inbox[index].text
         let oldTime = document.inbox[index].reminderTime
@@ -185,7 +185,7 @@ extension DumpStore {
 
     public func updateBig3(id: UUID, text: String) {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty,
+        guard !cleaned.isEmpty, !isUntouchedDraft(cleaned, of: id),
               let index = document.big3Items.firstIndex(where: { $0.id == id }) else { return }
         let extracted = ReminderTime.extractAtToken(from: cleaned)
         guard !extracted.text.isEmpty else { return }
@@ -267,10 +267,12 @@ extension DumpStore {
             settings.focusedBig3DateKey = nil
             settings.focusedBig3Text = nil
         }
+        // Saving can fold in external edits and shift indices, so the result is read first.
+        let isDone = document.big3Items[index].isDone
         writeActiveMarkdown()
         evaluateReminders(emitTrigger: false)
         onBig3DidChange?()
-        return document.big3Items[index].isDone
+        return isDone
     }
 
     @discardableResult
@@ -316,18 +318,7 @@ extension DumpStore {
             settings.focusedBig3DateKey = nil
             settings.focusedBig3Text = nil
         }
-        let returned = InboxItem(
-            kind: item.sourceKind,
-            text: item.text,
-            isDone: item.sourceKind == .todo ? item.isDone : false,
-            reminderTime: item.sourceKind == .todo ? item.reminderTime : nil,
-            createdAt: item.createdAt,
-            completedAt: item.sourceKind == .todo ? item.completedAt : nil
-        )
-        if let dismissed = dismissedRemindersByID.removeValue(forKey: item.id) {
-            dismissedRemindersByID[returned.id] = dismissed
-        }
-        document.inbox.insert(returned, at: 0)
+        document.inbox.insert(InboxItem(unpinning: item), at: 0)
         writeActiveMarkdown()
         evaluateReminders(emitTrigger: false)
         onBig3DidChange?()
@@ -343,8 +334,15 @@ extension DumpStore {
             settings.focusedBig3DateKey = nil
             settings.focusedBig3Text = nil
         }
-        recordUndo(.restoreBig3(item: removed, index: index, wasFocused: wasFocused, dismissedTime: dismissedTime))
+        let remaining = Set(document.big3Items.map(\.id))
         writeActiveMarkdown()
+        recordUndo(.restoreBig3(
+            item: removed,
+            index: index,
+            wasFocused: wasFocused,
+            dismissedTime: dismissedTime,
+            uncoveredID: document.big3Items.first { !remaining.contains($0.id) }?.id
+        ))
         evaluateReminders(emitTrigger: false)
         onBig3DidChange?()
         showUndoableMessage(l10n.msgDeletedUndoable(removed.text))
@@ -361,19 +359,7 @@ extension DumpStore {
             return .full
         }
 
-        let item = document.inbox.remove(at: inboxIndex)
-        let pinned = Big3Item(
-            text: item.text,
-            isDone: item.kind == .todo ? item.isDone : false,
-            sourceKind: item.kind,
-            reminderTime: item.kind == .todo ? item.reminderTime : nil,
-            createdAt: item.createdAt,
-            completedAt: item.completedAt
-        )
-        if let dismissed = dismissedRemindersByID.removeValue(forKey: item.id) {
-            dismissedRemindersByID[pinned.id] = dismissed
-        }
-        document.big3Items.append(pinned)
+        document.big3Items.append(Big3Item(pinning: document.inbox.remove(at: inboxIndex)))
         let newIndex = document.big3Items.count - 1
         writeActiveMarkdown()
         evaluateReminders(emitTrigger: false)
@@ -382,7 +368,7 @@ extension DumpStore {
         return .pinned(index: newIndex)
     }
 
-    /// Fills today's empty Big 3 from the most recent previous day's Big 3 items.
+    /// Fills today's empty Big 3 with what the most recent previous day left unfinished.
     @discardableResult
     public func fillBig3FromPreviousDay() -> Int {
         let candidates = previousDayBig3Candidates

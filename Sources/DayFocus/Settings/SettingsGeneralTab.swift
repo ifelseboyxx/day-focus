@@ -157,7 +157,7 @@ extension SettingsView {
                 fontSize: DrawerTheme.Typography.settingsCaptionSize,
                 weight: .medium
             ) {
-                updates.presentAvailable(release)
+                updates.presentAvailable(release, takingFocus: true)
             }
         case .upToDate:
             Text("\(appVersionShort) · \(t.updateUpToDateShort)")

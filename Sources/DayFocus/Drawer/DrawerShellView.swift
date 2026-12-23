@@ -3,60 +3,66 @@ import DayFocusCore
 
 extension InboxDrawerView {
     var morphingShell: some View {
+        let showsDrawer = uiState.showsDrawer
+        let isCard = uiState.isMenuBarCard
         let hasActiveReminder = store.primaryActiveReminder != nil
-        let isPopped = !uiState.isExpanded && uiState.isReminderPopped && hasActiveReminder
+        let isPopped = !showsDrawer && uiState.isReminderPopped && hasActiveReminder
         let hasUnderNotchContent = uiState.hasCameraHousing && (uiState.underNotchBayHeight > 0 || isPopped)
-        let isSilentNotchIdle = !uiState.isExpanded && uiState.hasCameraHousing && !hasUnderNotchContent && !hasActiveReminder
-        let topEarRadius: CGFloat = uiState.isExpanded
+        let isSilentNotchIdle = !showsDrawer && uiState.hasCameraHousing && !hasUnderNotchContent && !hasActiveReminder
+        let topEarRadius: CGFloat = showsDrawer
             ? earWidth
             : (uiState.hasCameraHousing ? 0 : DrawerTheme.Metrics.collapsedTopEarRadius)
-        let bottomRadius: CGFloat = uiState.isExpanded
+        let bottomRadius: CGFloat = showsDrawer
             ? DrawerTheme.Metrics.expandedBottomRadius
             : (isPopped ? DrawerTheme.Metrics.poppedBottomRadius : DrawerTheme.Metrics.collapsedBottomRadius)
         let shape = DrawerSilhouetteShape(
             topCornerRadius: topEarRadius,
-            bottomCornerRadius: bottomRadius
+            bottomCornerRadius: bottomRadius,
+            isCard: isCard
         )
+        let sideInset: CGFloat = isCard ? 0 : earWidth
         let poppedExtraWidth: CGFloat = (isPopped && !uiState.hasCameraHousing) ? uiState.reminderPopExtraWidth : 0
         let collapsedDisplayWidth = uiState.compactWidth + poppedExtraWidth
         let collapsedDisplayHeight = uiState.compactHeight + (isPopped ? uiState.reminderPopExtraHeight : 0)
-        let targetWidth = uiState.isExpanded ? (drawerWidth + earWidth * 2) : collapsedDisplayWidth
-        let expandedHeaderHeight = max(uiState.cameraHousingHeight, DrawerTheme.Metrics.minHeaderHeight)
-        let headerHeight = uiState.isExpanded ? expandedHeaderHeight : collapsedDisplayHeight
+        let targetWidth = showsDrawer ? (drawerWidth + sideInset * 2) : collapsedDisplayWidth
+        let expandedHeaderHeight = isCard
+            ? DrawerTheme.Metrics.minHeaderHeight
+            : max(uiState.cameraHousingHeight, DrawerTheme.Metrics.minHeaderHeight)
+        let headerHeight = showsDrawer ? expandedHeaderHeight : collapsedDisplayHeight
 
         return VStack(spacing: 0) {
             ZStack {
                 collapsedTopStrip(earInset: DrawerTheme.Metrics.collapsedEarInset, isPopped: isPopped)
                     .frame(width: collapsedDisplayWidth, height: collapsedDisplayHeight)
-                    .opacity(uiState.isExpanded ? 0 : 1)
+                    .opacity(showsDrawer ? 0 : 1)
                     .animation(
                         motion(
-                            uiState.isExpanded
+                            showsDrawer
                                 ? DrawerTheme.Motion.quickEase
                                 : DrawerTheme.Motion.slowEase.delay(reduceMotion ? 0 : 0.10)
                         ),
-                        value: uiState.isExpanded
+                        value: showsDrawer
                     )
-                    .allowsHitTesting(!uiState.isExpanded)
+                    .allowsHitTesting(!showsDrawer)
 
                 bezelHeader
                     .frame(width: drawerWidth)
-                    .padding(.horizontal, earWidth)
-                    .opacity(uiState.isExpanded ? 1 : 0)
+                    .padding(.horizontal, sideInset)
+                    .opacity(showsDrawer ? 1 : 0)
                     .animation(
                         motion(
-                            uiState.isExpanded
+                            showsDrawer
                                 ? .easeOut(duration: 0.20).delay(reduceMotion ? 0 : 0.05)
                                 : .easeOut(duration: 0.10)
                         ),
-                        value: uiState.isExpanded
+                        value: showsDrawer
                     )
-                    .allowsHitTesting(uiState.isExpanded)
+                    .allowsHitTesting(showsDrawer)
             }
             .frame(width: targetWidth, height: headerHeight)
             .clipped()
 
-            if uiState.isExpanded {
+            if showsDrawer {
                 VStack(spacing: 0) {
                     if uiState.showArchiveView {
                         archiveView
@@ -69,7 +75,7 @@ extension InboxDrawerView {
                     footerBar
                 }
                 .frame(width: drawerWidth)
-                .padding(.horizontal, earWidth)
+                .padding(.horizontal, sideInset)
                 .compositingGroup()
                 .transition(
                     reduceMotion
@@ -92,39 +98,40 @@ extension InboxDrawerView {
             shape
                 .strokeBorder(
                     LinearGradient(
-                        colors: (!uiState.isExpanded && hasActiveReminder)
+                        colors: (!showsDrawer && hasActiveReminder)
                             ? [
                                 palette.alertRed.opacity(isPopped ? 0.56 : 0.28),
                                 palette.alertRed.opacity(isPopped ? 0.42 : 0.22),
                                 palette.alertRed.opacity(isPopped ? 0.34 : 0.16)
                             ]
                             : [
-                                uiState.isExpanded
+                                showsDrawer
                                     ? palette.shellBorderTop
                                     : (isSilentNotchIdle
                                         ? .clear
                                         : (uiState.isHoveringTrigger ? palette.shellBorderHover : palette.shellBorderCollapsed)),
-                                uiState.isExpanded
+                                showsDrawer
                                     ? palette.shellBorderMid
                                     : (isSilentNotchIdle ? .clear : palette.shellBorderCollapsed),
-                                uiState.isExpanded
+                                showsDrawer
                                     ? palette.shellBorderBottom
                                     : (isSilentNotchIdle ? .clear : palette.shellBorderCollapsed)
                             ],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: (!uiState.isExpanded && hasActiveReminder) ? (isPopped ? 1.0 : 0.7) : (palette.isLight ? 0.8 : 0.6)
+                    lineWidth: (!showsDrawer && hasActiveReminder) ? (isPopped ? 1.0 : 0.7) : (palette.isLight ? 0.8 : 0.6)
                 )
         )
         .shadow(
             color: isPopped
                 ? palette.alertRed.opacity(0.28)
                 : (palette.isLight ? palette.shellShadow : .clear),
-            radius: isPopped ? 10 : (palette.isLight ? (uiState.isExpanded ? 10 : 6) : 0),
+            radius: isPopped ? 10 : (palette.isLight ? (showsDrawer ? 10 : 6) : 0),
             x: 0,
-            y: isPopped ? 3 : (palette.isLight ? (uiState.isExpanded ? 4 : 2) : 0)
+            y: isPopped ? 3 : (palette.isLight ? (showsDrawer ? 4 : 2) : 0)
         )
+        .modifier(MenuBarCardAppearance(posture: uiState.posture, isOpen: uiState.isExpanded, reduceMotion: reduceMotion))
         .animation(motion(DrawerTheme.Motion.mediumEase), value: store.transientMessage)
         .offset(x: uiState.collapsedHorizontalOffset) // grid: ok optical top bezel alignment
     }
@@ -299,5 +306,29 @@ extension InboxDrawerView {
                     .animation(motion(DrawerTheme.Motion.dotPulseSpring), value: isFocused)
             }
         }
+    }
+}
+
+/// Lifts the card off the desktop and opens it out of the icon. Does nothing in the bezel posture.
+private struct MenuBarCardAppearance: ViewModifier {
+    let posture: DrawerPosture
+    let isOpen: Bool
+    let reduceMotion: Bool
+
+    private var iconX: CGFloat? {
+        if case let .menuBarCard(iconX) = posture { return iconX }
+        return nil
+    }
+
+    func body(content: Content) -> some View {
+        let isClosedCard = iconX != nil && !isOpen
+        content
+            .shadow(color: iconX == nil ? .clear : .black.opacity(0.24), radius: iconX == nil ? 0 : 12, x: 0, y: iconX == nil ? 0 : 6)
+            .scaleEffect(
+                isClosedCard && !reduceMotion ? DrawerTheme.Metrics.menuBarCardClosedScale : 1,
+                anchor: UnitPoint(x: iconX ?? 0.5, y: 0)
+            )
+            .opacity(isClosedCard ? 0 : 1)
+            .padding(.top, iconX == nil ? 0 : DrawerTheme.Metrics.menuBarCardGap)
     }
 }

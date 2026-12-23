@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import pathlib
 import re
 import sys
@@ -39,10 +40,10 @@ TEXT_EXTS = {
     ".gitattributes",
 }
 FORBIDDEN_CORE_IMPORTS = {"AppKit", "SwiftUI", "Carbon", "ServiceManagement"}
-FORBIDDEN_BRAND_FILES = [
-    "Resources/Brand/obsidian-logo.svg",
-    "Resources/Brand/obsidian-logo-128.png",
-]
+OBSIDIAN_LOGO_SOURCE = "Sources/DayFocus/Components/ObsidianLogo.swift"
+OBSIDIAN_LOGO_RE = re.compile(r'#"""\n(.*?\n)"""#', re.S)
+# The official file uses CRLF line endings. This is its hash with LF, as the repository stores text.
+OBSIDIAN_LOGO_SHA256 = "50e8a3956052e47fc8b8eab376cdcf86c76dfb87ad181524e6bda3b1b6dcaefb"
 FORBIDDEN_IDENTIFIERS = (
     "qizong007",
     "com.todaydump.app",
@@ -191,11 +192,14 @@ def check_architecture(errors: list[str]) -> None:
             )
 
 
-def check_fork_and_trademark_hygiene(errors: list[str]) -> None:
-    for rel in FORBIDDEN_BRAND_FILES:
-        if (ROOT / rel).exists():
-            errors.append(f"{rel}: deleted trademark asset must not exist")
+def check_obsidian_logo(errors: list[str]) -> None:
+    logo = OBSIDIAN_LOGO_RE.search((ROOT / OBSIDIAN_LOGO_SOURCE).read_text(encoding="utf-8"))
+    digest = hashlib.sha256(logo.group(1).encode("utf-8")).hexdigest() if logo else None
+    if digest != OBSIDIAN_LOGO_SHA256:
+        errors.append(f"{OBSIDIAN_LOGO_SOURCE}: must hold the official Obsidian logo unchanged")
 
+
+def check_fork_hygiene(errors: list[str]) -> None:
     scan_targets = collect_files(["Sources"], {".swift"})
     pkg_script = ROOT / "Scripts/package-app.sh"
     if pkg_script.is_file():
@@ -224,6 +228,23 @@ def check_test_layout(errors: list[str]) -> None:
         rel = rel_path(path)
         if not rel.startswith("Tests/DayFocusCoreTests/"):
             errors.append(f"{rel}: Swift test must live under Tests/DayFocusCoreTests/")
+
+
+def check_test_storage(errors: list[str]) -> None:
+    """A store opened without settings falls back to the developer's own notes folder."""
+    for path in collect_files(["Tests"], {".swift"}):
+        if path.name == "SharedFolderTesting.swift":
+            continue
+        content = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"\bDumpStore\(", content):
+            depth = 0
+            for end in range(match.end() - 1, len(content)):
+                depth += {"(": 1, ")": -1}.get(content[end], 0)
+                if depth == 0:
+                    break
+            if "initialSettings:" not in content[match.start() : end]:
+                line_no = content.count("\n", 0, match.start()) + 1
+                errors.append(f"{rel_path(path)}:{line_no}: pass initialSettings, or use relaunch(_:)")
 
 
 def count_h2_headings(path: pathlib.Path) -> int:
@@ -262,8 +283,10 @@ def main() -> int:
         ("line-limits-and-comments", check_line_limits_and_comments),
         ("zero-emoji", check_no_emojis),
         ("architecture-boundaries", check_architecture),
-        ("fork-and-trademark-hygiene", check_fork_and_trademark_hygiene),
+        ("obsidian-logo", check_obsidian_logo),
+        ("fork-hygiene", check_fork_hygiene),
         ("test-layout", check_test_layout),
+        ("test-storage", check_test_storage),
         ("bilingual-readme-parity", check_bilingual_readme_parity),
     ]
 

@@ -4,9 +4,18 @@ import DayFocusCore
 @MainActor
 extension DrawerPanelController {
     func refreshVisibilityAndPosition() {
-        if let screen = TopBezelGeometry.targetScreen() ?? NSScreen.main ?? NSScreen.screens.first {
-            applyScreenMetrics(screen)
+        if uiState.isExpanded && uiState.isMenuBarCard {
+            // The card belongs to the icon it was opened from, so it stays put until that display changes or goes away.
+            // The strip replacing it then needs a display that is still there.
+            if !NSScreen.screens.contains(where: { $0.frame == currentMetrics?.screenFrame }) {
+                applyPreferredScreenMetrics()
+                collapse()
+            }
+            rebuildCachedScreenHoverZones()
+            syncMouseMoveMonitorState()
+            return
         }
+        applyPreferredScreenMetrics()
         if uiState.isExpanded {
             guard let metrics = currentMetrics else { return }
             let expandedFrame = metrics.expandedFrame(
@@ -94,6 +103,12 @@ extension DrawerPanelController {
         if uiState.cameraHousingWidth != cameraWidth { uiState.cameraHousingWidth = cameraWidth }
     }
 
+    private func applyPreferredScreenMetrics() {
+        if let screen = TopBezelGeometry.targetScreen() ?? NSScreen.main ?? NSScreen.screens.first {
+            applyScreenMetrics(screen)
+        }
+    }
+
     func applyScreenMetrics(_ screen: NSScreen) {
         currentScreen = screen
         let metrics = screen.bezelMetrics
@@ -106,6 +121,8 @@ extension DrawerPanelController {
             currentScreen = screen
             currentMetrics = screen.bezelMetrics
         }
+        let replacesCard = uiState.isMenuBarCard
+        setPosture(.bezel)
         if store.settings.triggerMode == .menuBarAndShortcut && store.primaryActiveReminder == nil {
             panel.orderOut(nil)
             syncMouseMoveMonitorState()
@@ -124,6 +141,9 @@ extension DrawerPanelController {
         panel.allowsKeyActivation = false
         panel.ignoresMouseEvents = false
         panel.acceptsMouseMovedEvents = false
+        if replacesCard {
+            fadeStripBackIn()
+        }
         panel.orderFrontRegardless()
         syncMouseMoveMonitorState()
     }
@@ -213,7 +233,7 @@ extension DrawerPanelController {
     }
 
     func handleGlobalClick(_ location: NSPoint) {
-        guard uiState.isExpanded, !uiState.isPinned, !uiState.isDraggingItem else { return }
+        guard uiState.isExpanded, !uiState.isPinned, !uiState.isDraggingItem, !isOnMenuBarIcon(location) else { return }
         let activeDrawerRect = activeDrawerHitRect()
         if !activeDrawerRect.contains(location) {
             collapse()
@@ -255,6 +275,9 @@ extension DrawerPanelController {
             }
             return
         }
+
+        // Still fading out under the icon. Settling the strip now would cut the fade short.
+        guard !uiState.isMenuBarCard else { return }
 
         let matchedZone = cachedScreenHoverZones.first { $0.triggerRect.contains(pointer) }
         if let matchedZone, currentScreen != matchedZone.screen {
@@ -299,6 +322,9 @@ extension DrawerPanelController {
     }
 
     func activeDrawerHitRect() -> NSRect {
+        if uiState.isMenuBarCard {
+            return panel.frame.insetBy(dx: DrawerTheme.Metrics.menuBarCardShadowMargin, dy: 0)
+        }
         guard let metrics = currentMetrics else { return panel.frame }
         let width = drawerWidth + earWidth * 2
         let height = DrawerTheme.Metrics.expandedHitHeight
@@ -319,7 +345,8 @@ extension DrawerPanelController {
                 try? await Task.sleep(for: .milliseconds(80))
                 guard let self, !Task.isCancelled,
                       self.uiState.isExpanded, !self.uiState.isPinned, !self.uiState.isDraggingItem else { return }
-                if !self.panel.isKeyWindow {
+                let isPressingIcon = NSEvent.pressedMouseButtons != 0 && self.isOnMenuBarIcon(NSEvent.mouseLocation)
+                if !self.panel.isKeyWindow && !isPressingIcon {
                     self.collapse()
                 }
             }

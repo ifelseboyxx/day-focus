@@ -5,13 +5,21 @@ extension DumpStore {
     // MARK: - Daily Routine Templates (`Routines/routines.md`)
 
     public func reloadRoutinesFromDisk() {
-        let url = routineFileURL
-        guard FileManager.default.fileExists(atPath: url.path),
-              let content = try? String(contentsOf: url, encoding: .utf8) else {
-            routines = []
-            return
-        }
-        routines = RoutineDocumentCodec.parse(content)
+        guard ensureStorageFolder() else { return }
+        guard unsavedFiles[fileName(of: .routines)] == nil else { return save(.routines) }
+        if load(.routines)?.exists == false, syncedRoutines != nil { clearRoutines() }
+    }
+
+    func adopt(routines incoming: DailyMarkdownLayout) {
+        let merged = DailyMarkdownMerge.merge(
+            synced: syncedRoutines,
+            routines: routines,
+            incoming: incoming,
+            held: Set(heldItems.keys)
+        )
+        noteHeldRemovals(from: syncedRoutines, to: merged.layout)
+        syncedRoutines = merged.layout
+        if routines != merged.routines { routines = merged.routines }
     }
 
     @discardableResult
@@ -35,7 +43,7 @@ extension DumpStore {
 
     public func updateRoutine(id: UUID, text: String) {
         let cleaned = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty,
+        guard !cleaned.isEmpty, !isUntouchedDraft(cleaned, of: id),
               let idx = routines.firstIndex(where: { $0.id == id }) else { return }
         let extracted = ReminderTime.extractAtToken(from: cleaned)
         guard !extracted.text.isEmpty else { return }
@@ -125,20 +133,6 @@ extension DumpStore {
         guard settings.appliedRoutineDateKey != document.activeDateKey else { return }
         guard !routines.isEmpty else { return }
         _ = applyRoutinesToToday(markApplied: true, reloadFromDisk: false)
-    }
-
-    func writeRoutinesMarkdown() {
-        do {
-            try FileManager.default.createDirectory(at: routineFolderURL, withIntermediateDirectories: true)
-            let content = RoutineDocumentCodec.render(routines)
-            guard let data = content.data(using: .utf8) else { return }
-            try data.write(to: routineFileURL, options: .atomic)
-            if case .failed = syncStatus {
-                syncStatus = .ready(activeMarkdownFileURL.lastPathComponent)
-            }
-        } catch {
-            syncStatus = .failed(error.localizedDescription)
-        }
     }
 
     // MARK: - Reminder Scheduling & Evaluation Engine

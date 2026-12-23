@@ -38,6 +38,18 @@ public struct BezelCollapsedEars: Sendable, Equatable {
     }
 }
 
+/// Where the drawer goes when it is opened from the menu bar icon.
+public struct MenuBarCardPlacement: Sendable, Equatable {
+    public let card: BezelRect
+    /// The icon's position along the card's top edge, from 0 (left) to 1 (right). The card grows from here.
+    public let iconX: Double
+
+    public init(card: BezelRect, iconX: Double) {
+        self.card = card
+        self.iconX = iconX
+    }
+}
+
 /// Pure geometry calculator for collapsed, popped, and expanded top-bezel frames.
 public struct BezelStripMetrics: Sendable, Equatable {
     public static let collapsedEarInset: Double = 8
@@ -219,6 +231,25 @@ public struct BezelStripMetrics: Sendable, Equatable {
             y: originY.rounded(),
             width: totalWidth.rounded(),
             height: clampedHeight.rounded()
+        )
+    }
+
+    /// Centers the card under the icon, then moves it just enough to stay on the display.
+    public func menuBarCard(
+        under icon: BezelRect,
+        width: Double,
+        maxHeight: Double,
+        gap: Double,
+        screenInset: Double
+    ) -> MenuBarCardPlacement {
+        let top = min(icon.y, visibleFrame.maxY) - gap
+        let height = min(maxHeight, top - visibleFrame.y - screenInset)
+        let leftmost = screenFrame.x + screenInset
+        let rightmost = screenFrame.maxX - screenInset - width
+        let originX = max(leftmost, min(rightmost, icon.midX - width / 2)).rounded()
+        return MenuBarCardPlacement(
+            card: BezelRect(x: originX, y: (top - height).rounded(), width: width, height: height.rounded()),
+            iconX: max(0, min(1, (icon.midX - originX) / width))
         )
     }
 

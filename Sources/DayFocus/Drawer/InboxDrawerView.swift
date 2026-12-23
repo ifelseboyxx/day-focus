@@ -106,11 +106,11 @@ struct InboxDrawerView: View {
     /// with the black hardware housing, while expanded drawers and external displays follow light/dark.
     var isLightDrawer: Bool {
         guard colorScheme == .light else { return false }
-        return uiState.isExpanded || !uiState.hasCameraHousing
+        return uiState.showsDrawer || !uiState.hasCameraHousing
     }
 
     var palette: DrawerPalette {
-        let forceObsidian = !uiState.isExpanded && uiState.hasCameraHousing
+        let forceObsidian = !uiState.showsDrawer && uiState.hasCameraHousing
         return DrawerTheme.palette(
             for: store.settings.theme,
             isLight: isLightDrawer,
@@ -192,8 +192,8 @@ struct InboxDrawerView: View {
                 }
                 syncEditingInlineFlag()
             }
-            .onChange(of: editingBig3ID) { _, _ in syncEditingInlineFlag() }
-            .onChange(of: editingInboxID) { _, _ in syncEditingInlineFlag() }
+            .onChange(of: editingBig3ID) { old, new in handleEditedItemChange(from: old, to: new) }
+            .onChange(of: editingInboxID) { old, new in handleEditedItemChange(from: old, to: new) }
             .onChange(of: editingReminder) { _, _ in syncEditingInlineFlag() }
             .onChange(of: uiState.dragEndTrigger) { _, _ in
                 resetAllDragStates()

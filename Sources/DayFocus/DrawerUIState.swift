@@ -8,6 +8,13 @@ enum DrawerOpenSource {
     case menuBar
 }
 
+enum DrawerPosture: Equatable {
+    /// Flows out of the top bezel and folds back into the strip.
+    case bezel
+    /// Stands on its own under the menu bar icon and grows from `iconX` along its top edge.
+    case menuBarCard(iconX: CGFloat)
+}
+
 enum MentionNavDirection {
     case left
     case right
@@ -19,6 +26,7 @@ enum MentionNavDirection {
 @Observable
 final class DrawerUIState {
     var isExpanded: Bool = false
+    var posture: DrawerPosture = .bezel
     var isPinned: Bool = false
     var isHoveringTrigger: Bool = false
     var showArchiveView: Bool = false
@@ -54,4 +62,9 @@ final class DrawerUIState {
     var reminderPopExtraHeight: CGFloat = 12
     var scrollToReminderTrigger: (id: UUID?, token: Int) = (nil, 0)
     var openReminderEditorTrigger: Int = 0
+
+    var isMenuBarCard: Bool { posture != .bezel }
+
+    /// The card keeps the drawer's layout until it has faded out. It never turns into the strip.
+    var showsDrawer: Bool { isExpanded || isMenuBarCard }
 }

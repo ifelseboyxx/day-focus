@@ -191,6 +191,11 @@ enum DrawerTheme {
         static let earWidth: CGFloat = 14
         static let expandedCanvasHeight: CGFloat = 720
         static let expandedHitHeight: CGFloat = 680
+        static let menuBarCardGap: CGFloat = 6
+        static let menuBarCardScreenInset: CGFloat = 8
+        /// Clear space around the card inside its window, so the shadow is not cut off.
+        static let menuBarCardShadowMargin: CGFloat = 28
+        static let menuBarCardClosedScale: CGFloat = 0.96
         static let settingsWidth: CGFloat = 500
         static let settingsHeight: CGFloat = 620
         static let settingsLabelWidth: CGFloat = 112
@@ -271,6 +276,7 @@ enum DrawerTheme {
         static let fadeEase = Animation.easeOut(duration: 0.22)
         static let collapseFadeEase = Animation.easeOut(duration: 0.12)
         static let reduceMotionEase = Animation.linear(duration: 0.14)
+        static let stripReturnDuration: Double = 0.20
 
         static func resolved(_ animation: Animation, reduceMotion: Bool) -> Animation {
             reduceMotion ? reduceMotionEase : animation

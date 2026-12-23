@@ -108,10 +108,13 @@ struct ReminderTests {
         #expect(notes[0].text == "闪念里的 @10:00 保持原样")
         #expect(notes[0].reminderTime == nil)
 
-        let rendered = MarkdownDocumentCodec.render(parsed, timeZone: tz)
-        #expect(rendered.contains("- [ ] 完成发布评审 @10:00"))
-        #expect(rendered.contains("- [ ] 给客户回电话 @14:30 `09:15`"))
-        #expect(rendered.contains("- [ ] 外部顺序兼容 @16:00 `09:20`"))
+        #expect(MarkdownDocumentCodec.render(parsed, timeZone: tz) == md)
+
+        // Only an edited line takes DayFocus's own field order.
+        var edited = parsed
+        edited.inbox[1].text = "外部顺序兼容（改）"
+        let rendered = MarkdownDocumentCodec.render(edited, timeZone: tz)
+        #expect(rendered == md.replacingOccurrences(of: "外部顺序兼容 `09:20` @16:00", with: "外部顺序兼容（改） @16:00 `09:20`"))
     }
 
     @Test("DumpStore triggers reminders on time, persists dismissals, and handles priority & pin/unpin")
@@ -369,10 +372,13 @@ struct ReminderTests {
         #expect(parsed.inbox.first?.reminderTime == ReminderTime(hour: 14, minute: 0, dateKey: "2026-12-22"))
         #expect(parsed.inbox.last?.reminderTime == ReminderTime(hour: 16, minute: 0, dateKey: nil))
 
-        let rendered = MarkdownDocumentCodec.render(parsed, timeZone: tz)
-        #expect(rendered.contains("- [ ] 准备版本复盘 @2026-12-16 09:30"))
-        #expect(rendered.contains("- [ ] 发给外部合作方 @2026-12-22 14:00 `10:15`"))
-        #expect(rendered.contains("- [ ] 今天同日提醒 @16:00 `10:20`"))
+        #expect(MarkdownDocumentCodec.render(parsed, timeZone: tz) == md)
+
+        // A dated token for the note's own day is shortened once the line is edited.
+        var edited = parsed
+        edited.inbox[1].text = "今天同日提醒（改）"
+        let rendered = MarkdownDocumentCodec.render(edited, timeZone: tz)
+        #expect(rendered == md.replacingOccurrences(of: "今天同日提醒 @2026-12-15 16:00", with: "今天同日提醒（改） @16:00"))
     }
 
     @Test("Future dated reminder stays quiet today and survives morning carryover onto its due day")
