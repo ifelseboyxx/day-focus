@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
 ### 新增
 
 - 应用内直接更新：点「立即更新」后自动下载、核对、替换并重新打开，不用再拖 DMG。下载文件与 GitHub 公布的校验值不一致时不会安装；正在输入时会等你写完。从包含此功能的版本开始生效。
@@ -163,7 +165,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Evolved from the MIT-licensed `qizong007/today-dump` v0.1.3 baseline, preserving upstream MIT copyright alongside `ifelseboyxx` in `LICENSE` and keeping read compatibility for legacy `type: today-dump` daily Markdown frontmatter.
 
-[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/ifelseboyxx/day-focus/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/ifelseboyxx/day-focus/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ifelseboyxx/day-focus/compare/v1.0.1...v1.1.0

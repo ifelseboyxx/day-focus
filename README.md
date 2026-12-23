@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/Download-v1.1.2%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="Download v1.1.2 DMG" />
+      <img src="https://img.shields.io/badge/Download-v1.2.0%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="Download v1.2.0 DMG" />
     </a>
   </p>
 
@@ -101,11 +101,11 @@ type: day-focus
 
 ## Install
 
-1. Download **`DayFocus-1.1.2-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
+1. Download **`DayFocus-1.2.0-macOS-arm64.dmg`** from [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest).
 2. Open the `.dmg` and drag **DayFocus.app** into **Applications**.
 3. Launch **DayFocus**.
 
-Later versions can be installed from inside the app with **Update Now** (available in versions after 1.1.2).
+Later versions can be installed from inside the app with **Update Now** (available from 1.2.0).
 
 > **First-launch note (Gatekeeper):** DayFocus is distributed as a free open-source build without paid Apple Developer Program notarization. If macOS reports that it cannot verify `DayFocus.app` on first launch, use either option:
 > - Open **System Settings -> Privacy & Security** and click **Open Anyway** next to DayFocus.

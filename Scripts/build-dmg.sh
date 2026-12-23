@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP_NAME="DayFocus"
-VERSION="${DAY_FOCUS_VERSION:-1.1.2}"
+VERSION="${DAY_FOCUS_VERSION:-1.2.0}"
 DIST_DIR="$ROOT_DIR/dist"
 APP_SRC="$DIST_DIR/${APP_NAME}.app"
 BG_PNG="$ROOT_DIR/Resources/DMGBackground.png"

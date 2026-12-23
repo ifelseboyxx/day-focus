@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://github.com/ifelseboyxx/day-focus/releases/latest">
-      <img src="https://img.shields.io/badge/下载-v1.1.2%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="下载 v1.1.2 DMG" />
+      <img src="https://img.shields.io/badge/下载-v1.2.0%20(.dmg)-7C3AED?style=for-the-badge&logo=apple&logoColor=FFFFFF&labelColor=2E1065" alt="下载 v1.2.0 DMG" />
     </a>
   </p>
 
@@ -101,11 +101,11 @@ type: day-focus
 
 ## 下载安装
 
-1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.1.2-macOS-arm64.dmg`**。
+1. 前往 [**Releases**](https://github.com/ifelseboyxx/day-focus/releases/latest) 下载 **`DayFocus-1.2.0-macOS-arm64.dmg`**。
 2. 打开 `.dmg`，将 **DayFocus.app** 拖入 **Applications**。
 3. 打开 **DayFocus** 即可使用。
 
-之后的新版本可以在应用内点「立即更新」直接安装（1.1.2 之后的版本支持）。
+之后的新版本可以在应用内点「立即更新」直接安装（1.2.0 起支持）。
 
 > **首次打开说明（Gatekeeper）：** 本应用以免费开源方式分发，暂未接入付费 Apple Developer Program 公证。若拖入「应用程序」后首次双击提示「Apple 无法验证……恶意软件」，请任选以下方式放行：
 > - 打开「系统设置 -> 隐私与安全性」，在页面底部点击「仍要打开」。
